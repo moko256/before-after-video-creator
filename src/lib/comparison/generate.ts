@@ -15,6 +15,7 @@ import {
 import type { OpenedClip } from './clip';
 import { encodeGif } from './gif';
 import { outputFrameCount, selectedDuration, sourceTimestamp, type ClipTiming } from './timing';
+import { titleFontSize, titleStrokeWidth, wrapTitle } from './titles';
 
 export type ComparisonFormat = 'webm' | 'mp4' | 'gif';
 export type ComparisonQuality = 'highest' | 'high' | 'medium' | 'low';
@@ -31,6 +32,9 @@ export type ComparisonRequest = {
 	fps: number;
 	format: ComparisonFormat;
 	quality: ComparisonQuality;
+	beforeTitle: string;
+	afterTitle: string;
+	fontSizePercent: number;
 };
 
 const qualityLevel: Record<ComparisonQuality, QualityLevel> = {
@@ -67,10 +71,13 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 	const canvas = new OffscreenCanvas(width, height);
 	const context = canvas.getContext('2d', { willReadFrequently: request.format === 'gif' });
 	if (!context) throw new Error('canvas を作成できません');
+	const fontPx = titleFontSize(width, request.fontSizePercent);
+	await loadTitleFont(fontPx);
 
 	if (request.format === 'gif') {
 		const images: ImageData[] = [];
 		await drawFrames(context, canvas, beforeSink, afterSink, beforeTimes, afterTimes, half, () => {
+			paintTitles(context, width, height, half, request, fontPx);
 			images.push(context.getImageData(0, 0, width, height));
 		});
 		const bytes = encodeGif(images, fps, request.quality);
@@ -126,6 +133,7 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 		afterTimes,
 		half,
 		async (index) => {
+			paintTitles(context, width, height, half, request, fontPx);
 			await video.add(index * frameDuration, frameDuration);
 		}
 	);
@@ -166,6 +174,62 @@ function timingOf(clip: OpenedClip, startFrame: number, endFrame: number): ClipT
 function clampFrame(frame: number, lastFrame: number): number {
 	if (!Number.isFinite(frame)) return 0;
 	return Math.min(lastFrame, Math.max(0, Math.round(frame)));
+}
+
+const titleFontFamily = '"Inter Variable", sans-serif';
+
+async function loadTitleFont(fontPx: number) {
+	if (fontPx <= 0 || typeof document === 'undefined' || !document.fonts) return;
+	await document.fonts.load(`${fontPx}px ${titleFontFamily}`);
+}
+
+function paintTitles(
+	context: OffscreenCanvasRenderingContext2D,
+	width: number,
+	height: number,
+	half: number,
+	request: ComparisonRequest,
+	fontPx: number
+) {
+	if (fontPx <= 0) return;
+	context.save();
+	context.font = `${fontPx}px ${titleFontFamily}`;
+	context.textAlign = 'center';
+	context.textBaseline = 'middle';
+	context.fillStyle = 'white';
+	context.strokeStyle = 'black';
+	context.lineWidth = titleStrokeWidth(fontPx);
+	context.lineJoin = 'round';
+	const inset = (8 / 1024) * width;
+	paintTitle(context, request.beforeTitle, half / 2, height / 2, half - inset * 2, fontPx);
+	paintTitle(
+		context,
+		request.afterTitle,
+		half + (width - half) / 2,
+		height / 2,
+		width - half - inset * 2,
+		fontPx
+	);
+	context.restore();
+}
+
+function paintTitle(
+	context: OffscreenCanvasRenderingContext2D,
+	text: string,
+	centerX: number,
+	centerY: number,
+	maxWidth: number,
+	fontPx: number
+) {
+	const lines = wrapTitle(text, Math.max(1, maxWidth), (line) => context.measureText(line).width);
+	if (lines.length === 0) return;
+	const top = centerY - (lines.length * fontPx) / 2;
+	for (let index = 0; index < lines.length; index++) {
+		const y = top + fontPx * index + fontPx / 2;
+		const line = lines[index] ?? '';
+		context.strokeText(line, centerX, y);
+		context.fillText(line, centerX, y);
+	}
 }
 
 function frameTimes(clip: ClipTiming, frames: number, fps: number): number[] {

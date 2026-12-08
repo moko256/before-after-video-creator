@@ -18,6 +18,7 @@
 	let format = $state<'webm' | 'mp4' | 'gif'>('webm');
 	let quality = $state<'highest' | 'high' | 'medium' | 'low'>('highest');
 
+	let playing = $state(false);
 	let generating = $state(false);
 	let errorMessage = $state('');
 	let resultUrl = $state<string | null>(null);
@@ -28,6 +29,8 @@
 	let safeHeight = $derived(height > 0 ? height : 768);
 	let settingsKey = $derived(
 		JSON.stringify({
+			beforeTitle,
+			afterTitle,
 			fontSizePercent,
 			width,
 			height,
@@ -67,7 +70,10 @@
 				height: safeHeight,
 				fps: fps > 0 ? fps : 1,
 				format,
-				quality
+				quality,
+				beforeTitle,
+				afterTitle,
+				fontSizePercent
 			});
 			if (resultUrl) URL.revokeObjectURL(resultUrl);
 			resultUrl = URL.createObjectURL(blob);
@@ -103,6 +109,7 @@
 				side="Before"
 				bind:title={beforeTitle}
 				{fontSizePercent}
+				{playing}
 				bind:sessionId={beforeSessionId}
 				bind:range={beforeRange}
 			/>
@@ -110,11 +117,12 @@
 				side="After"
 				bind:title={afterTitle}
 				{fontSizePercent}
+				{playing}
 				bind:sessionId={afterSessionId}
 				bind:range={afterRange}
 			/>
 		</div>
-		<SeekBar />
+		<SeekBar bind:playing />
 	</section>
 	<PropertyPanel
 		class="w-full md:w-80 md:shrink-0"

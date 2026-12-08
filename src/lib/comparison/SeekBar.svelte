@@ -2,7 +2,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
 
-	let playing = $state(false);
+	let { playing = $bindable(false) }: { playing: boolean } = $props();
 	let position = $state(0);
 
 	function togglePlayback() {

@@ -9,12 +9,14 @@
 		side,
 		title = $bindable(''),
 		fontSizePercent,
+		playing,
 		sessionId = $bindable<string | null>(null),
 		range = $bindable([0, 0])
 	}: {
 		side: string;
 		title: string;
 		fontSizePercent: number;
+		playing: boolean;
 		sessionId: string | null;
 		range: number[];
 	} = $props();
@@ -189,62 +191,66 @@
 		{title}
 	</p>
 
-	<div class="absolute inset-x-1 top-1 z-10 flex flex-wrap items-center gap-1">
-		<input
-			{@attach rememberInput}
-			class="sr-only"
-			type="file"
-			accept="video/*"
-			aria-label="{side} のファイル"
-			onchange={onFileChange}
-		/>
-		<Button type="button" size="sm" class="shrink-0" onclick={chooseFile} disabled={loading}>
-			ファイル選択
-		</Button>
-		<Button type="button" size="sm" variant="secondary" class="shrink-0" onclick={clearFile}>
-			クリア
-		</Button>
-		{#if fileName}
-			<span class="max-w-full truncate text-xs text-white" title={fileName}>{fileName}</span>
-		{/if}
-		<Input
-			class="h-8 min-w-16 flex-1 basis-24 bg-background"
-			bind:value={title}
-			aria-label="{side} のタイトル"
-		/>
-	</div>
+	{#if !playing}
+		<div class="absolute inset-x-1 top-1 z-10 flex flex-wrap items-center gap-1">
+			<input
+				{@attach rememberInput}
+				class="sr-only"
+				type="file"
+				accept="video/*"
+				aria-label="{side} のファイル"
+				onchange={onFileChange}
+			/>
+			<Button type="button" size="sm" class="shrink-0" onclick={chooseFile} disabled={loading}>
+				ファイル選択
+			</Button>
+			<Button type="button" size="sm" variant="secondary" class="shrink-0" onclick={clearFile}>
+				クリア
+			</Button>
+			{#if fileName}
+				<span class="max-w-full truncate text-xs text-white" title={fileName}>{fileName}</span>
+			{/if}
+			<Input
+				class="h-8 min-w-16 flex-1 basis-24 bg-background"
+				bind:value={title}
+				aria-label="{side} のタイトル"
+			/>
+		</div>
+	{/if}
 
-	{#if loadError}
+	{#if loadError && !playing}
 		<p class="absolute inset-x-1 top-12 z-10 text-xs text-red-300">{loadError}</p>
 	{/if}
 
-	<div
-		class="absolute inset-x-1 bottom-1 z-10 flex items-center gap-1 rounded-md bg-background/90 p-1 text-foreground"
-	>
-		<Input
-			class="h-8 w-14 shrink-0 px-1 text-center text-xs"
-			bind:value={startField}
-			inputmode="numeric"
-			aria-label="{side} の開始フレーム"
-			oninput={commitStartField}
-		/>
-		<Slider
-			type="multiple"
-			class="min-w-0 flex-1"
-			min={0}
-			max={lastFrame}
-			step={1}
-			bind:value={range}
-			onValueChange={onRangeChange}
-			onpointerdown={beginDrag}
-			aria-label="{side} の範囲"
-		/>
-		<Input
-			class="h-8 w-14 shrink-0 px-1 text-center text-xs"
-			bind:value={endField}
-			inputmode="numeric"
-			aria-label="{side} の終了フレーム"
-			oninput={commitEndField}
-		/>
-	</div>
+	{#if !playing}
+		<div
+			class="absolute inset-x-1 bottom-1 z-10 flex items-center gap-1 rounded-md bg-background/90 p-1 text-foreground"
+		>
+			<Input
+				class="h-8 w-14 shrink-0 px-1 text-center text-xs"
+				bind:value={startField}
+				inputmode="numeric"
+				aria-label="{side} の開始フレーム"
+				oninput={commitStartField}
+			/>
+			<Slider
+				type="multiple"
+				class="min-w-0 flex-1"
+				min={0}
+				max={lastFrame}
+				step={1}
+				bind:value={range}
+				onValueChange={onRangeChange}
+				onpointerdown={beginDrag}
+				aria-label="{side} の範囲"
+			/>
+			<Input
+				class="h-8 w-14 shrink-0 px-1 text-center text-xs"
+				bind:value={endField}
+				inputmode="numeric"
+				aria-label="{side} の終了フレーム"
+				oninput={commitEndField}
+			/>
+		</div>
+	{/if}
 </div>
