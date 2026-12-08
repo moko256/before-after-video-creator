@@ -14,7 +14,13 @@ import {
 } from 'mediabunny';
 import type { OpenedClip } from './clip';
 import { encodeGif } from './gif';
-import { outputFrameCount, selectedDuration, sourceTimestamp, type ClipTiming } from './timing';
+import {
+	outputFrameCount,
+	selectedDuration,
+	selectionTiming,
+	sourceTimestamp,
+	type ClipTiming
+} from './timing';
 import { titleFontSize, titleStrokeWidth, wrapTitle } from './titles';
 
 export type ComparisonFormat = 'webm' | 'mp4' | 'gif';
@@ -161,19 +167,7 @@ function evenSize(value: number): number {
 }
 
 function timingOf(clip: OpenedClip, startFrame: number, endFrame: number): ClipTiming {
-	const start = clampFrame(Math.min(startFrame, endFrame), clip.lastFrame);
-	const end = clampFrame(Math.max(startFrame, endFrame), clip.lastFrame);
-	return {
-		frameRate: clip.frameRate,
-		firstTimestamp: clip.firstTimestamp,
-		startFrame: start,
-		endFrame: end
-	};
-}
-
-function clampFrame(frame: number, lastFrame: number): number {
-	if (!Number.isFinite(frame)) return 0;
-	return Math.min(lastFrame, Math.max(0, Math.round(frame)));
+	return selectionTiming(clip, startFrame, endFrame);
 }
 
 const titleFontFamily = '"Inter Variable", sans-serif';

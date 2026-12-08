@@ -4,6 +4,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
 	import { forgetClip, rememberClip, openClip } from '#lib/comparison/clip.js';
+	import type { RangeGesture } from '#lib/comparison/seek.js';
 
 	let {
 		side,
@@ -11,7 +12,10 @@
 		fontSizePercent,
 		playing,
 		sessionId = $bindable<string | null>(null),
-		range = $bindable([0, 0])
+		range = $bindable([0, 0]),
+		media = $bindable<HTMLVideoElement | null>(null),
+		onrangegesture,
+		ontimeupdate
 	}: {
 		side: string;
 		title: string;
@@ -19,6 +23,9 @@
 		playing: boolean;
 		sessionId: string | null;
 		range: number[];
+		media?: HTMLVideoElement | null;
+		onrangegesture?: (gesture: RangeGesture) => void;
+		ontimeupdate?: () => void;
 	} = $props();
 
 	let fileName = $state('');
@@ -33,6 +40,7 @@
 	let loadError = $state('');
 	let fileInput: HTMLInputElement | null = null;
 	let loadGeneration = 0;
+	let committed: [number, number] = [0, 0];
 
 	let fontScale = $derived(fontSizePercent > 0 ? fontSizePercent : 0);
 
@@ -41,6 +49,17 @@
 		return () => {
 			fileInput = null;
 		};
+	}
+
+	function rememberMedia(node: HTMLVideoElement) {
+		media = node;
+		return () => {
+			if (media === node) media = null;
+		};
+	}
+
+	function emitRange(gesture: RangeGesture) {
+		onrangegesture?.(gesture);
 	}
 
 	function chooseFile() {
@@ -69,6 +88,7 @@
 			objectUrl = URL.createObjectURL(file);
 			fileName = file.name;
 			lastFrame = opened.lastFrame;
+			committed = [0, opened.lastFrame];
 			range = [0, opened.lastFrame];
 			if (!dragging) {
 				startField = '0';
@@ -91,6 +111,7 @@
 		objectUrl = null;
 		fileName = '';
 		lastFrame = 0;
+		committed = [0, 0];
 		range = [0, 0];
 		startField = '0';
 		endField = '0';
@@ -128,31 +149,57 @@
 		dragging = true;
 		startField = '';
 		endField = '';
+		emitRange({ holding: true, startChanged: false, endChanged: false });
 	}
 
 	function endDrag() {
 		if (!dragging) return;
 		dragging = false;
-		startField = String(range[0]);
-		endField = String(range[1]);
+		const next: [number, number] = [range[0] ?? 0, range[1] ?? 0];
+		const previous = committed;
+		committed = next;
+		startField = String(next[0]);
+		endField = String(next[1]);
+		emitRange({
+			holding: false,
+			startChanged: previous[0] !== next[0],
+			endChanged: previous[1] !== next[1]
+		});
 	}
 
 	function onRangeChange(next: number[]) {
-		const [start = 0, end = 0] = next;
+		const start = next[0] ?? 0;
+		const end = next[1] ?? 0;
 		startField = dragging ? '' : String(start);
 		endField = dragging ? '' : String(end);
+		if (dragging) return;
+		publishRange(start, end);
 	}
 
 	function commitStartField() {
 		if (dragging || startField === '') return;
 		const parsed = Number(startField);
-		if (Number.isFinite(parsed)) range = [parsed, range[1]];
+		if (!Number.isFinite(parsed)) return;
+		publishRange(parsed, range[1] ?? 0);
 	}
 
 	function commitEndField() {
 		if (dragging || endField === '') return;
 		const parsed = Number(endField);
-		if (Number.isFinite(parsed)) range = [range[0], parsed];
+		if (!Number.isFinite(parsed)) return;
+		publishRange(range[0] ?? 0, parsed);
+	}
+
+	function publishRange(start: number, end: number) {
+		const previous = committed;
+		if (previous[0] === start && previous[1] === end) return;
+		committed = [start, end];
+		range = [start, end];
+		emitRange({
+			holding: false,
+			startChanged: previous[0] !== start,
+			endChanged: previous[1] !== end
+		});
 	}
 
 	onDestroy(() => {
@@ -174,10 +221,12 @@
 >
 	{#if objectUrl}
 		<video
+			{@attach rememberMedia}
 			class="pointer-events-none absolute inset-0 size-full object-contain"
 			src={objectUrl}
 			muted
 			playsinline
+			ontimeupdate={() => ontimeupdate?.()}
 		></video>
 	{/if}
 
