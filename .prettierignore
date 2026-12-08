@@ -7,3 +7,8 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Markdown skill notes. The JS sample uses +++ highlight markers, so it is not JavaScript.
+.agents/skills/svelte-core-bestpractices/references/await-expressions.md
+# Same highlight markers. Prettier's JS parser throws instead of formatting the file.
+.agents/skills/svelte-core-bestpractices/references/inspect.md
