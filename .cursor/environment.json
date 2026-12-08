@@ -1,5 +1,5 @@
 {
-	"install": "[ ! -d '/agent/repos/before-after-video-creator' ] || cd '/agent/repos/before-after-video-creator' || exit $?\npnpm install --frozen-lockfile\npnpm exec playwright install --with-deps",
+	"install": "[ ! -d '/agent/repos/before-after-video-creator' ] || cd '/agent/repos/before-after-video-creator' || exit $?\npnpm install --frozen-lockfile\npnpm run prepare\npnpm exec playwright install --with-deps",
 	"start": "[ ! -d '/agent/repos/before-after-video-creator' ] || cd '/agent/repos/before-after-video-creator' || exit $?\nexec pnpm exec vite dev --host 0.0.0.0 --port 5173",
 	"ports": [
 		{
