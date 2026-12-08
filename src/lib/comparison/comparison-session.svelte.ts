@@ -81,14 +81,13 @@ export class ComparisonSession {
 		if (this.resultUrl) URL.revokeObjectURL(this.resultUrl);
 	}
 
-	sourceSize(side: ComparisonSide): SourceSize | null {
+	private sourceSize(side: ComparisonSide): SourceSize | null {
 		const clip = this.clipFor(side);
 		if (!clip || !(clip.displayWidth > 0) || !(clip.displayHeight > 0)) return null;
 		return { width: clip.displayWidth, height: clip.displayHeight };
 	}
 
 	onRangeGesture(side: ComparisonSide, gesture: RangeGesture) {
-		if (gesture.holding) return;
 		const target = seekAfterRangeEdit(gesture, this.durationOf(side));
 		if (target !== null) this.moveTo(target);
 	}

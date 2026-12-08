@@ -59,8 +59,8 @@
 		};
 	}
 
-	function emitRange(gesture: RangeGesture) {
-		onrangegesture?.(gesture);
+	function emitRange(startChanged: boolean, endChanged: boolean) {
+		onrangegesture?.({ holding: false, startChanged, endChanged });
 	}
 
 	function chooseFile() {
@@ -160,11 +160,7 @@
 		committed = next;
 		startField = String(next[0]);
 		endField = String(next[1]);
-		emitRange({
-			holding: false,
-			startChanged: previous[0] !== next[0],
-			endChanged: previous[1] !== next[1]
-		});
+		emitRange(previous[0] !== next[0], previous[1] !== next[1]);
 	}
 
 	function onRangeChange(next: number[]) {
@@ -195,11 +191,7 @@
 		if (previous[0] === start && previous[1] === end) return;
 		committed = [start, end];
 		range = [start, end];
-		emitRange({
-			holding: false,
-			startChanged: previous[0] !== start,
-			endChanged: previous[1] !== end
-		});
+		emitRange(previous[0] !== start, previous[1] !== end);
 	}
 
 	onDestroy(() => {

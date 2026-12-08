@@ -48,8 +48,8 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 	const width = evenSize(request.width);
 	const height = evenSize(request.height);
 	const fps = request.fps > 0 ? request.fps : 1;
-	const before = timingOf(request.before, request.beforeStart, request.beforeEnd);
-	const after = timingOf(request.after, request.afterStart, request.afterEnd);
+	const before = selectionTiming(request.before, request.beforeStart, request.beforeEnd);
+	const after = selectionTiming(request.after, request.afterStart, request.afterEnd);
 	const duration = Math.max(selectedDuration(before), selectedDuration(after));
 	const frames = outputFrameCount(duration, fps);
 	request.onProgress?.(0, frames);
@@ -57,18 +57,8 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 	const beforeTimes = frameTimes(before, frames, fps);
 	const afterTimes = frameTimes(after, frames, fps);
 
-	const beforeSink = new CanvasSink(request.before.video, {
-		width: half,
-		height,
-		fit: 'contain',
-		poolSize: 2
-	});
-	const afterSink = new CanvasSink(request.after.video, {
-		width: width - half,
-		height,
-		fit: 'contain',
-		poolSize: 2
-	});
+	const beforeSink = fittedSink(request.before.video, half, height);
+	const afterSink = fittedSink(request.after.video, width - half, height);
 	const canvas = new OffscreenCanvas(width, height);
 	const context = canvas.getContext('2d', { willReadFrequently: request.format === 'gif' });
 	if (!context) throw new Error('canvas を作成できません');
@@ -78,7 +68,7 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 	if (request.format === 'gif') {
 		const images: ImageData[] = [];
 		await drawFrames(context, canvas, beforeSink, afterSink, beforeTimes, afterTimes, half, () => {
-			paintTitles(context, width, height, half, request, fontPx);
+			paintTitles(context, width, half, request, fontPx);
 			images.push(context.getImageData(0, 0, width, height));
 			request.onProgress?.(images.length, frames);
 		});
@@ -135,7 +125,7 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 		afterTimes,
 		half,
 		async (index) => {
-			paintTitles(context, width, height, half, request, fontPx);
+			paintTitles(context, width, half, request, fontPx);
 			await video.add(index * frameDuration, frameDuration);
 			request.onProgress?.(index + 1, frames);
 		}
@@ -157,8 +147,13 @@ function encodingQuality(quality: ComparisonQuality): Quality {
 	});
 }
 
-function timingOf(clip: OpenedClip, startFrame: number, endFrame: number): ClipTiming {
-	return selectionTiming(clip, startFrame, endFrame);
+function fittedSink(track: OpenedClip['video'], paneWidth: number, paneHeight: number) {
+	return new CanvasSink(track, {
+		width: paneWidth,
+		height: paneHeight,
+		fit: 'contain',
+		poolSize: 2
+	});
 }
 
 const titleFontFamily = '"Inter Variable", sans-serif';
@@ -171,7 +166,6 @@ async function loadTitleFont(fontPx: number) {
 function paintTitles(
 	context: OffscreenCanvasRenderingContext2D,
 	width: number,
-	height: number,
 	half: number,
 	request: ComparisonRequest,
 	fontPx: number
@@ -194,18 +188,18 @@ function paintTitles(
 function paintTitle(
 	context: OffscreenCanvasRenderingContext2D,
 	text: string,
-	centerX: number,
-	centerY: number,
+	x: number,
+	y: number,
 	maxWidth: number,
 	fontPx: number
 ) {
 	const lines = wrapTitle(text, Math.max(1, maxWidth), (line) => context.measureText(line).width);
 	if (lines.length === 0) return;
 	for (let index = 0; index < lines.length; index++) {
-		const y = centerY + fontPx * index;
+		const lineY = y + fontPx * index;
 		const line = lines[index] ?? '';
-		context.strokeText(line, centerX, y);
-		context.fillText(line, centerX, y);
+		context.strokeText(line, x, lineY);
+		context.fillText(line, x, lineY);
 	}
 }
 
