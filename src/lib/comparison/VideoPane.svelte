@@ -5,12 +5,13 @@
 	import { Slider } from '#lib/components/ui/slider/index.js';
 	import { forgetClip, rememberClip, openClip } from '#lib/comparison/clip.js';
 	import type { RangeGesture } from '#lib/comparison/seek.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let {
 		side,
 		title = $bindable(''),
 		fontSizePercent,
-		playing,
+		chromeHidden = false,
 		sessionId = $bindable<string | null>(null),
 		range = $bindable([0, 0]),
 		media = $bindable<HTMLVideoElement | null>(null),
@@ -20,7 +21,7 @@
 		side: string;
 		title: string;
 		fontSizePercent: number;
-		playing: boolean;
+		chromeHidden?: boolean;
 		sessionId: string | null;
 		range: number[];
 		media?: HTMLVideoElement | null;
@@ -96,7 +97,7 @@
 			}
 		} catch (error) {
 			if (generation !== loadGeneration) return;
-			loadError = error instanceof Error ? error.message : '動画を開けませんでした';
+			loadError = error instanceof Error ? error.message : m.open_failed();
 		} finally {
 			if (generation === loadGeneration) loading = false;
 		}
@@ -149,7 +150,6 @@
 		dragging = true;
 		startField = '';
 		endField = '';
-		emitRange({ holding: true, startChanged: false, endChanged: false });
 	}
 
 	function endDrag() {
@@ -211,9 +211,9 @@
 <svelte:window onpointerup={endDrag} onpointercancel={endDrag} />
 
 <div
-	class="relative min-h-0 min-w-0 {dragOver ? 'ring-2 ring-primary ring-inset' : ''}"
+	class="relative min-h-0 min-w-0 {objectUrl ? 'bg-black' : ''}"
 	role="group"
-	aria-label="{side} のプレビュー"
+	aria-label={m.pane_label({ side })}
 	ondragenter={onDragEnter}
 	ondragover={onDragOver}
 	ondragleave={onDragLeave}
@@ -231,7 +231,9 @@
 	{/if}
 
 	<p
-		class="pointer-events-none absolute inset-x-2 top-1/2 z-0 -translate-y-1/2 text-center leading-none break-words text-white"
+		class="pointer-events-none absolute top-2 left-2 z-[2] max-w-[calc(100%-1rem)] text-left leading-none break-words {objectUrl
+			? 'text-white'
+			: 'text-foreground'}"
 		style:font-size="{fontScale}cqw"
 		style:-webkit-text-stroke-width="{fontScale * 0.02}cqw"
 		style:-webkit-text-stroke-color="black"
@@ -240,38 +242,58 @@
 		{title}
 	</p>
 
-	{#if !playing}
-		<div class="absolute inset-x-1 top-1 z-10 flex flex-wrap items-center gap-1">
+	{#if !objectUrl || dragOver}
+		<div
+			class="pointer-events-none absolute inset-2 z-[1] flex items-center justify-center rounded-md border border-dashed border-foreground/70 bg-background/70 px-3 text-center text-sm text-foreground"
+			style:padding-top={chromeHidden ? undefined : `calc(${fontScale}cqw + 2.75rem)`}
+			style:padding-bottom={chromeHidden ? undefined : '2.75rem'}
+		>
+			{m.drop_here()}
+		</div>
+	{/if}
+
+	{#if !chromeHidden}
+		<div
+			class="absolute inset-x-1 z-10 flex flex-wrap items-center gap-1"
+			style:top="calc({fontScale}cqw + 0.75rem)"
+		>
 			<input
 				{@attach rememberInput}
 				class="sr-only"
 				type="file"
 				accept="video/*"
-				aria-label="{side} のファイル"
+				aria-label={m.file_label({ side })}
 				onchange={onFileChange}
 			/>
 			<Button type="button" size="sm" class="shrink-0" onclick={chooseFile} disabled={loading}>
-				ファイル選択
+				{m.choose_file()}
 			</Button>
 			<Button type="button" size="sm" variant="secondary" class="shrink-0" onclick={clearFile}>
-				クリア
+				{m.clear_file()}
 			</Button>
 			{#if fileName}
-				<span class="max-w-full truncate text-xs text-white" title={fileName}>{fileName}</span>
+				<span
+					class="max-w-full truncate text-xs {objectUrl ? 'text-white' : 'text-foreground'}"
+					title={fileName}
+				>
+					{fileName}
+				</span>
 			{/if}
 			<Input
 				class="h-8 min-w-16 flex-1 basis-24 bg-background"
 				bind:value={title}
-				aria-label="{side} のタイトル"
+				aria-label={m.title_label({ side })}
 			/>
 		</div>
 	{/if}
 
-	{#if loadError && !playing}
-		<p class="absolute inset-x-1 top-12 z-10 text-xs text-red-300">{loadError}</p>
+	{#if loadError && !chromeHidden}
+		<p class="absolute inset-x-1 z-10 text-xs text-red-300" style:top="calc({fontScale}cqw + 3rem)">
+			{loadError}
+		</p>
 	{/if}
 
-	{#if !playing}
+	{#if !chromeHidden}
 		<div
 			class="absolute inset-x-1 bottom-1 z-10 flex items-center gap-1 rounded-md bg-background/90 p-1 text-foreground"
 		>
@@ -279,7 +301,7 @@
 				class="h-8 w-14 shrink-0 px-1 text-center text-xs"
 				bind:value={startField}
 				inputmode="numeric"
-				aria-label="{side} の開始フレーム"
+				aria-label={m.start_frame({ side })}
 				oninput={commitStartField}
 			/>
 			<Slider
@@ -291,13 +313,13 @@
 				bind:value={range}
 				onValueChange={onRangeChange}
 				onpointerdown={beginDrag}
-				aria-label="{side} の範囲"
+				aria-label={m.range_label({ side })}
 			/>
 			<Input
 				class="h-8 w-14 shrink-0 px-1 text-center text-xs"
 				bind:value={endField}
 				inputmode="numeric"
-				aria-label="{side} の終了フレーム"
+				aria-label={m.end_frame({ side })}
 				oninput={commitEndField}
 			/>
 		</div>

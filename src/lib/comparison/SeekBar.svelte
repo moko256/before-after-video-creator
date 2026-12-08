@@ -1,7 +1,10 @@
 <script lang="ts">
+	import PlayIcon from '@lucide/svelte/icons/play';
+	import SquareIcon from '@lucide/svelte/icons/square';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
 	import { formatSeekTime, seekStep } from '#lib/comparison/seek.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let {
 		playing,
@@ -40,8 +43,18 @@
 <svelte:window onpointerup={pointerUp} onpointercancel={pointerUp} />
 
 <div class="flex items-center gap-2">
-	<Button type="button" variant="outline" onclick={ontoggle}>
-		{playing ? '停止' : '再生'}
+	<Button
+		type="button"
+		variant="outline"
+		size="icon"
+		onclick={ontoggle}
+		aria-label={playing ? m.stop() : m.play()}
+	>
+		{#if playing}
+			<SquareIcon />
+		{:else}
+			<PlayIcon />
+		{/if}
 	</Button>
 	<Slider
 		type="single"
@@ -53,7 +66,7 @@
 		disabled={limit <= 0}
 		onValueChange={onseek}
 		onpointerdown={pointerDown}
-		aria-label="シーク"
+		aria-label={m.seek()}
 	/>
 	<p class="w-20 shrink-0 text-right font-mono text-sm tabular-nums">
 		{formatSeekTime(position, limit)}

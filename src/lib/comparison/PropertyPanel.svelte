@@ -1,13 +1,16 @@
 <script lang="ts">
+	import XIcon from '@lucide/svelte/icons/x';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import {
 		Dialog,
+		DialogClose,
 		DialogContent,
 		DialogDescription,
 		DialogTitle
 	} from '#lib/components/ui/dialog/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import { Progress } from '#lib/components/ui/progress/index.js';
 	import {
 		Select,
 		SelectContent,
@@ -15,20 +18,25 @@
 		SelectTrigger,
 		SelectValue
 	} from '#lib/components/ui/select/index.js';
+	import type { ComparisonFormat } from '#lib/comparison/generate.js';
+	import {
+		fpsPresets,
+		outputWidths,
+		qualityLevels,
+		type QualityLevelName
+	} from '#lib/comparison/output-frame.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { cn } from '#lib/utils.js';
-
-	type Format = 'webm' | 'mp4' | 'gif';
-	type Quality = 'highest' | 'high' | 'medium' | 'low';
 
 	let {
 		class: className = '',
 		fontSizePercent = $bindable(),
 		width = $bindable(),
-		height = $bindable(),
 		fps = $bindable(),
 		format = $bindable(),
 		quality = $bindable(),
 		generating = false,
+		progress = 0,
 		canGenerate = false,
 		resultUrl = null,
 		resultFormat = 'webm',
@@ -39,34 +47,49 @@
 		class?: string;
 		fontSizePercent: number;
 		width: number;
-		height: number;
 		fps: number;
-		format: Format;
-		quality: Quality;
+		format: ComparisonFormat;
+		quality: QualityLevelName;
 		generating?: boolean;
+		progress?: number;
 		canGenerate?: boolean;
 		resultUrl?: string | null;
-		resultFormat?: Format;
+		resultFormat?: ComparisonFormat;
 		errorMessage?: string;
 		ongenerate?: () => void;
 		ondownload?: () => void;
 	} = $props();
 
-	const formats: { value: Format; label: string }[] = [
+	const formats: { value: ComparisonFormat; label: string }[] = [
 		{ value: 'webm', label: 'webm' },
 		{ value: 'mp4', label: 'mp4' },
 		{ value: 'gif', label: 'gif' }
 	];
 
-	const qualities: { value: Quality; label: string }[] = [
-		{ value: 'highest', label: '最高' },
-		{ value: 'high', label: '高' },
-		{ value: 'medium', label: '中' },
-		{ value: 'low', label: '低' }
-	];
+	const widths = outputWidths.map((value) => ({ value: String(value), label: String(value) }));
+	const rates = fpsPresets.map((value) => ({ value: String(value), label: String(value) }));
 
 	let previewOpen = $state(false);
-	let codec = $derived(format === 'webm' ? 'av1 + opus' : format === 'mp4' ? 'h264 + aac' : '');
+	let widthValue = $derived(String(width));
+	let fpsValue = $derived(String(fps));
+	let codec = $derived(format === 'webm' ? m.codec_webm() : format === 'mp4' ? m.codec_mp4() : '');
+
+	function qualityLabel(level: QualityLevelName): string {
+		switch (level) {
+			case 'very-high':
+				return m.quality_very_high();
+			case 'high':
+				return m.quality_high();
+			case 'medium':
+				return m.quality_medium();
+			case 'low':
+				return m.quality_low();
+			case 'very-low':
+				return m.quality_very_low();
+		}
+	}
+
+	const qualities = $derived(qualityLevels.map((value) => ({ value, label: qualityLabel(value) })));
 
 	function openPreview() {
 		previewOpen = true;
@@ -75,40 +98,54 @@
 
 <aside class={cn('flex flex-col gap-4 rounded-lg border p-4', className)}>
 	<div class="flex flex-col gap-2">
-		<Label for="font-size">フォントサイズ（横幅の %）</Label>
+		<Label for="font-size">{m.font_size()}</Label>
 		<Input id="font-size" type="number" min="0" step="1" bind:value={fontSizePercent} />
 	</div>
 
 	<div class="flex flex-col gap-2">
-		<Label>解像度</Label>
-		<div class="flex items-center gap-2">
-			<Input
-				id="resolution-width"
-				type="number"
-				min="1"
-				step="1"
-				aria-label="幅"
-				bind:value={width}
-			/>
-			<span aria-hidden="true">×</span>
-			<Input
-				id="resolution-height"
-				type="number"
-				min="1"
-				step="1"
-				aria-label="高さ"
-				bind:value={height}
-			/>
-		</div>
+		<Label for="resolution-width">{m.resolution_width()}</Label>
+		<Select
+			type="single"
+			value={widthValue}
+			items={widths}
+			onValueChange={(value) => {
+				if (value) width = Number(value);
+			}}
+		>
+			<SelectTrigger id="resolution-width" class="w-full">
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{#each widths as item (item.value)}
+					<SelectItem value={item.value} label={item.label}>{item.label}</SelectItem>
+				{/each}
+			</SelectContent>
+		</Select>
 	</div>
 
 	<div class="flex flex-col gap-2">
-		<Label for="fps">FPS</Label>
-		<Input id="fps" type="number" min="1" step="1" bind:value={fps} />
+		<Label for="fps">{m.fps()}</Label>
+		<Select
+			type="single"
+			value={fpsValue}
+			items={rates}
+			onValueChange={(value) => {
+				if (value) fps = Number(value);
+			}}
+		>
+			<SelectTrigger id="fps" class="w-full">
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{#each rates as item (item.value)}
+					<SelectItem value={item.value} label={item.label}>{item.label}</SelectItem>
+				{/each}
+			</SelectContent>
+		</Select>
 	</div>
 
 	<div class="flex flex-col gap-2">
-		<Label for="format">フォーマット</Label>
+		<Label for="format">{m.format()}</Label>
 		<Select type="single" bind:value={format} items={formats}>
 			<SelectTrigger id="format" class="w-full">
 				<SelectValue />
@@ -125,7 +162,7 @@
 	</div>
 
 	<div class="flex flex-col gap-2">
-		<Label for="quality">品質</Label>
+		<Label for="quality">{m.quality()}</Label>
 		<Select type="single" bind:value={quality} items={qualities}>
 			<SelectTrigger id="quality" class="w-full">
 				<SelectValue />
@@ -140,28 +177,45 @@
 
 	<div class="flex flex-col gap-2">
 		<Button type="button" disabled={!canGenerate || generating} onclick={ongenerate}>
-			{generating ? '生成中' : '生成'}
+			{generating ? m.generating() : m.generate()}
 		</Button>
-		<Button type="button" variant="outline" disabled={!resultUrl} onclick={openPreview}>
-			プレビュー
-		</Button>
-		<Button type="button" variant="outline" disabled={!resultUrl} onclick={ondownload}>
-			ダウンロード
-		</Button>
+		{#if generating}
+			<Progress value={progress} aria-label={m.generating()} />
+		{/if}
+		{#if resultUrl}
+			<Button type="button" variant="outline" onclick={openPreview}>
+				{m.preview()}
+			</Button>
+			<Button type="button" variant="outline" onclick={ondownload}>
+				{m.download()}
+			</Button>
+		{/if}
 		{#if errorMessage}
 			<p class="text-xs text-destructive">{errorMessage}</p>
 		{/if}
 	</div>
 
 	<Dialog bind:open={previewOpen}>
-		<DialogContent>
-			<DialogTitle class="sr-only">生成動画プレビュー</DialogTitle>
-			<DialogDescription class="sr-only">生成した動画</DialogDescription>
+		<DialogContent showCloseButton={false} class="sm:max-w-3xl">
+			<div class="flex items-start justify-between gap-3">
+				<div>
+					<DialogTitle>{m.preview_title()}</DialogTitle>
+					<DialogDescription>{m.preview_description()}</DialogDescription>
+				</div>
+				<DialogClose>
+					{#snippet child({ props })}
+						<Button variant="outline" size="icon-sm" {...props}>
+							<XIcon />
+							<span class="sr-only">{m.close()}</span>
+						</Button>
+					{/snippet}
+				</DialogClose>
+			</div>
 			{#if resultFormat === 'gif'}
 				<img
 					class="aspect-video w-full rounded-md bg-black object-contain"
 					src={resultUrl ?? undefined}
-					alt="生成動画"
+					alt={m.generated_video()}
 				/>
 			{:else}
 				<video
@@ -169,7 +223,7 @@
 					src={resultUrl ?? undefined}
 					controls
 					playsinline
-					aria-label="生成動画"
+					aria-label={m.generated_video()}
 				>
 					<track kind="captions" />
 				</video>

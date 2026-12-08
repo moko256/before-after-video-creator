@@ -13,6 +13,8 @@ export type OpenedClip = {
 	frameRate: number;
 	firstTimestamp: number;
 	lastFrame: number;
+	displayWidth: number;
+	displayHeight: number;
 };
 
 const sessions = new Map<string, OpenedClip>();
@@ -28,11 +30,13 @@ export async function openClip(file: File): Promise<OpenedClip> {
 		if (!video) throw new Error('動画トラックがありません');
 		if (!(await video.canDecode())) throw new Error('この動画はデコードできません');
 
-		const [audio, metrics, firstTimestamp, stats] = await Promise.all([
+		const [audio, metrics, firstTimestamp, stats, displayWidth, displayHeight] = await Promise.all([
 			input.getPrimaryAudioTrack(),
 			video.computeFrameRateMetrics(),
 			video.getFirstTimestamp(),
-			video.computePacketStats()
+			video.computePacketStats(),
+			video.getDisplayWidth(),
+			video.getDisplayHeight()
 		]);
 
 		const frameRate = metrics.bestGuessFrameRate;
@@ -50,7 +54,9 @@ export async function openClip(file: File): Promise<OpenedClip> {
 			audio: playableAudio,
 			frameRate,
 			firstTimestamp,
-			lastFrame: stats.packetCount - 1
+			lastFrame: stats.packetCount - 1,
+			displayWidth,
+			displayHeight
 		};
 	} catch (error) {
 		input.dispose();

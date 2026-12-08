@@ -9,8 +9,7 @@ import {
 	Quality,
 	WebMOutputFormat,
 	canEncodeAudio,
-	canEncodeVideo,
-	type QualityLevel
+	canEncodeVideo
 } from 'mediabunny';
 import type { OpenedClip } from './clip';
 import { encodeGif } from './gif';
@@ -21,10 +20,11 @@ import {
 	sourceTimestamp,
 	type ClipTiming
 } from './timing';
+import { evenSize, type QualityLevelName } from './output-frame.js';
 import { titleFontSize, titleStrokeWidth, wrapTitle } from './titles';
 
 export type ComparisonFormat = 'webm' | 'mp4' | 'gif';
-export type ComparisonQuality = 'highest' | 'high' | 'medium' | 'low';
+export type ComparisonQuality = QualityLevelName;
 
 export type ComparisonRequest = {
 	before: OpenedClip;
@@ -41,13 +41,7 @@ export type ComparisonRequest = {
 	beforeTitle: string;
 	afterTitle: string;
 	fontSizePercent: number;
-};
-
-const qualityLevel: Record<ComparisonQuality, QualityLevel> = {
-	highest: 'very-high',
-	high: 'high',
-	medium: 'medium',
-	low: 'low'
+	onProgress?: (completed: number, total: number) => void;
 };
 
 export async function generateComparison(request: ComparisonRequest): Promise<Blob> {
@@ -58,6 +52,7 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 	const after = timingOf(request.after, request.afterStart, request.afterEnd);
 	const duration = Math.max(selectedDuration(before), selectedDuration(after));
 	const frames = outputFrameCount(duration, fps);
+	request.onProgress?.(0, frames);
 	const half = width / 2;
 	const beforeTimes = frameTimes(before, frames, fps);
 	const afterTimes = frameTimes(after, frames, fps);
@@ -85,6 +80,7 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 		await drawFrames(context, canvas, beforeSink, afterSink, beforeTimes, afterTimes, half, () => {
 			paintTitles(context, width, height, half, request, fontPx);
 			images.push(context.getImageData(0, 0, width, height));
+			request.onProgress?.(images.length, frames);
 		});
 		const bytes = encodeGif(images, fps, request.quality);
 		return new Blob([bytes], { type: 'image/gif' });
@@ -141,6 +137,7 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 		async (index) => {
 			paintTitles(context, width, height, half, request, fontPx);
 			await video.add(index * frameDuration, frameDuration);
+			request.onProgress?.(index + 1, frames);
 		}
 	);
 	if (audio && audioSource) await audioSource.add(audio);
@@ -154,16 +151,10 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 
 function encodingQuality(quality: ComparisonQuality): Quality {
 	return new Quality({
-		quality: qualityLevel[quality],
+		quality,
 		preferBitrate: false,
 		bitrateMode: 'variable'
 	});
-}
-
-function evenSize(value: number): number {
-	const size = Number.isFinite(value) ? Math.floor(value) : 2;
-	const even = size - (size % 2);
-	return Math.max(2, even);
 }
 
 function timingOf(clip: OpenedClip, startFrame: number, endFrame: number): ClipTiming {
@@ -188,22 +179,15 @@ function paintTitles(
 	if (fontPx <= 0) return;
 	context.save();
 	context.font = `${fontPx}px ${titleFontFamily}`;
-	context.textAlign = 'center';
-	context.textBaseline = 'middle';
+	context.textAlign = 'left';
+	context.textBaseline = 'top';
 	context.fillStyle = 'white';
 	context.strokeStyle = 'black';
 	context.lineWidth = titleStrokeWidth(fontPx);
 	context.lineJoin = 'round';
 	const inset = (8 / 1024) * width;
-	paintTitle(context, request.beforeTitle, half / 2, height / 2, half - inset * 2, fontPx);
-	paintTitle(
-		context,
-		request.afterTitle,
-		half + (width - half) / 2,
-		height / 2,
-		width - half - inset * 2,
-		fontPx
-	);
+	paintTitle(context, request.beforeTitle, inset, inset, half - inset * 2, fontPx);
+	paintTitle(context, request.afterTitle, half + inset, inset, width - half - inset * 2, fontPx);
 	context.restore();
 }
 
@@ -217,9 +201,8 @@ function paintTitle(
 ) {
 	const lines = wrapTitle(text, Math.max(1, maxWidth), (line) => context.measureText(line).width);
 	if (lines.length === 0) return;
-	const top = centerY - (lines.length * fontPx) / 2;
 	for (let index = 0; index < lines.length; index++) {
-		const y = top + fontPx * index + fontPx / 2;
+		const y = centerY + fontPx * index;
 		const line = lines[index] ?? '';
 		context.strokeText(line, centerX, y);
 		context.fillText(line, centerX, y);
@@ -265,7 +248,7 @@ async function mixAudio(
 	const length = Math.max(1, Math.ceil(duration * sampleRate));
 	const left = new Float32Array(length);
 	const right = new Float32Array(length);
-	const scale = 1 / audible.length;
+	const scale = 0.5;
 
 	for (const side of audible) {
 		const track = side.clip.audio;

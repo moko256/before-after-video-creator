@@ -1,8 +1,9 @@
 const qualityColors = {
-	highest: 256,
+	'very-high': 256,
 	high: 128,
 	medium: 64,
-	low: 32
+	low: 32,
+	'very-low': 16
 } as const;
 
 export type GifQuality = keyof typeof qualityColors;

@@ -40,7 +40,7 @@ describe('encodeGif', () => {
 				source[offset + 3] = 255;
 			}
 		}
-		const bytes = encodeGif([new ImageData(source, width, height)], 10, 'highest');
+		const bytes = encodeGif([new ImageData(source, width, height)], 10, 'very-high');
 		const decoded = decodeFirstFrame(bytes);
 		expect(decoded.width).toBe(width);
 		expect(decoded.height).toBe(height);
