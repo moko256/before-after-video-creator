@@ -4,6 +4,16 @@
 - **Package Manager**: pnpm
 - **Add-ons**: prettier, eslint, vitest, playwright, tailwindcss, devtools, sveltekit-adapter, paraglide, storybook, ai-tools
 
+## 作業方法
+
+1. Branch creation is done by the Cloud Agent environment.
+2. Commit the work.
+3. Squash-merge to main and push. The commit message is a title only, with no body. Do not wait for the user before merging.
+
+## Cloud Agent
+
+On startup, pull the latest `origin` once.
+
 ---
 
 You are able to use the Svelte MCP server, where you have access to comprehensive Svelte 5 and SvelteKit documentation. Here's how to use the available tools effectively:
