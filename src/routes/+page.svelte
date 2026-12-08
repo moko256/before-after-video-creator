@@ -365,6 +365,7 @@
 		{generating}
 		{canGenerate}
 		{resultUrl}
+		{resultFormat}
 		{errorMessage}
 		ongenerate={generate}
 		ondownload={download}

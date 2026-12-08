@@ -31,6 +31,7 @@
 		generating = false,
 		canGenerate = false,
 		resultUrl = null,
+		resultFormat = 'webm',
 		errorMessage = '',
 		ongenerate,
 		ondownload
@@ -45,6 +46,7 @@
 		generating?: boolean;
 		canGenerate?: boolean;
 		resultUrl?: string | null;
+		resultFormat?: Format;
 		errorMessage?: string;
 		ongenerate?: () => void;
 		ondownload?: () => void;
@@ -155,15 +157,23 @@
 		<DialogContent>
 			<DialogTitle class="sr-only">生成動画プレビュー</DialogTitle>
 			<DialogDescription class="sr-only">生成した動画</DialogDescription>
-			<video
-				class="aspect-video w-full rounded-md bg-black"
-				src={resultUrl ?? undefined}
-				controls
-				playsinline
-				aria-label="生成動画"
-			>
-				<track kind="captions" />
-			</video>
+			{#if resultFormat === 'gif'}
+				<img
+					class="aspect-video w-full rounded-md bg-black object-contain"
+					src={resultUrl ?? undefined}
+					alt="生成動画"
+				/>
+			{:else}
+				<video
+					class="aspect-video w-full rounded-md bg-black"
+					src={resultUrl ?? undefined}
+					controls
+					playsinline
+					aria-label="生成動画"
+				>
+					<track kind="captions" />
+				</video>
+			{/if}
 		</DialogContent>
 	</Dialog>
 </aside>
