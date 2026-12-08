@@ -1,22 +1,36 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
+	import { forgetClip, rememberClip, openClip } from '#lib/comparison/clip.js';
 
 	let {
 		side,
 		title = $bindable(''),
-		fontSizePercent
-	}: { side: string; title: string; fontSizePercent: number } = $props();
-
-	const frameLimit = 9999;
+		fontSizePercent,
+		sessionId = $bindable<string | null>(null),
+		range = $bindable([0, 0])
+	}: {
+		side: string;
+		title: string;
+		fontSizePercent: number;
+		sessionId: string | null;
+		range: number[];
+	} = $props();
 
 	let fileName = $state('');
-	let fileInput: HTMLInputElement | null = null;
-	let range = $state([0, 0]);
+	let objectUrl = $state<string | null>(null);
+	let lastFrame = $state(0);
 	let startField = $state('0');
 	let endField = $state('0');
 	let dragging = $state(false);
+	let dragOver = $state(false);
+	let dragDepth = 0;
+	let loading = $state(false);
+	let loadError = $state('');
+	let fileInput: HTMLInputElement | null = null;
+	let loadGeneration = 0;
 
 	let fontScale = $derived(fontSizePercent > 0 ? fontSizePercent : 0);
 
@@ -33,12 +47,79 @@
 
 	function onFileChange(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
-		fileName = input.files?.[0]?.name ?? '';
+		const file = input.files?.[0];
+		if (file) void loadFile(file);
+	}
+
+	async function loadFile(file: File) {
+		const generation = ++loadGeneration;
+		loading = true;
+		loadError = '';
+		try {
+			const opened = await openClip(file);
+			if (generation !== loadGeneration) {
+				opened.input.dispose();
+				return;
+			}
+			if (sessionId) forgetClip(sessionId);
+			if (objectUrl) URL.revokeObjectURL(objectUrl);
+			sessionId = rememberClip(opened);
+			objectUrl = URL.createObjectURL(file);
+			fileName = file.name;
+			lastFrame = opened.lastFrame;
+			range = [0, opened.lastFrame];
+			if (!dragging) {
+				startField = '0';
+				endField = String(opened.lastFrame);
+			}
+		} catch (error) {
+			if (generation !== loadGeneration) return;
+			loadError = error instanceof Error ? error.message : '動画を開けませんでした';
+		} finally {
+			if (generation === loadGeneration) loading = false;
+		}
 	}
 
 	function clearFile() {
+		loadGeneration += 1;
+		loading = false;
+		if (sessionId) forgetClip(sessionId);
+		sessionId = null;
+		if (objectUrl) URL.revokeObjectURL(objectUrl);
+		objectUrl = null;
 		fileName = '';
+		lastFrame = 0;
+		range = [0, 0];
+		startField = '0';
+		endField = '0';
+		loadError = '';
 		if (fileInput) fileInput.value = '';
+	}
+
+	function onDragEnter(event: DragEvent) {
+		event.preventDefault();
+		dragDepth += 1;
+		dragOver = true;
+	}
+
+	function onDragOver(event: DragEvent) {
+		event.preventDefault();
+	}
+
+	function onDragLeave() {
+		dragDepth -= 1;
+		if (dragDepth <= 0) {
+			dragDepth = 0;
+			dragOver = false;
+		}
+	}
+
+	function onDrop(event: DragEvent) {
+		event.preventDefault();
+		dragDepth = 0;
+		dragOver = false;
+		const file = event.dataTransfer?.files?.[0];
+		if (file) void loadFile(file);
 	}
 
 	function beginDrag() {
@@ -71,11 +152,33 @@
 		const parsed = Number(endField);
 		if (Number.isFinite(parsed)) range = [range[0], parsed];
 	}
+
+	onDestroy(() => {
+		if (objectUrl) URL.revokeObjectURL(objectUrl);
+		if (sessionId) forgetClip(sessionId);
+	});
 </script>
 
 <svelte:window onpointerup={endDrag} onpointercancel={endDrag} />
 
-<div class="relative min-h-0 min-w-0">
+<div
+	class="relative min-h-0 min-w-0 {dragOver ? 'ring-2 ring-primary ring-inset' : ''}"
+	role="group"
+	aria-label="{side} のプレビュー"
+	ondragenter={onDragEnter}
+	ondragover={onDragOver}
+	ondragleave={onDragLeave}
+	ondrop={onDrop}
+>
+	{#if objectUrl}
+		<video
+			class="pointer-events-none absolute inset-0 size-full object-contain"
+			src={objectUrl}
+			muted
+			playsinline
+		></video>
+	{/if}
+
 	<p
 		class="pointer-events-none absolute inset-x-2 top-1/2 z-0 -translate-y-1/2 text-center leading-none break-words text-white"
 		style:font-size="{fontScale}cqw"
@@ -95,7 +198,9 @@
 			aria-label="{side} のファイル"
 			onchange={onFileChange}
 		/>
-		<Button type="button" size="sm" class="shrink-0" onclick={chooseFile}>ファイル選択</Button>
+		<Button type="button" size="sm" class="shrink-0" onclick={chooseFile} disabled={loading}>
+			ファイル選択
+		</Button>
 		<Button type="button" size="sm" variant="secondary" class="shrink-0" onclick={clearFile}>
 			クリア
 		</Button>
@@ -108,6 +213,10 @@
 			aria-label="{side} のタイトル"
 		/>
 	</div>
+
+	{#if loadError}
+		<p class="absolute inset-x-1 top-12 z-10 text-xs text-red-300">{loadError}</p>
+	{/if}
 
 	<div
 		class="absolute inset-x-1 bottom-1 z-10 flex items-center gap-1 rounded-md bg-background/90 p-1 text-foreground"
@@ -123,7 +232,7 @@
 			type="multiple"
 			class="min-w-0 flex-1"
 			min={0}
-			max={frameLimit}
+			max={lastFrame}
 			step={1}
 			bind:value={range}
 			onValueChange={onRangeChange}

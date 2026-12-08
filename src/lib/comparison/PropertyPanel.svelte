@@ -27,7 +27,13 @@
 		height = $bindable(),
 		fps = $bindable(),
 		format = $bindable(),
-		quality = $bindable()
+		quality = $bindable(),
+		generating = false,
+		canGenerate = false,
+		resultUrl = null,
+		errorMessage = '',
+		ongenerate,
+		ondownload
 	}: {
 		class?: string;
 		fontSizePercent: number;
@@ -36,6 +42,12 @@
 		fps: number;
 		format: Format;
 		quality: Quality;
+		generating?: boolean;
+		canGenerate?: boolean;
+		resultUrl?: string | null;
+		errorMessage?: string;
+		ongenerate?: () => void;
+		ondownload?: () => void;
 	} = $props();
 
 	const formats: { value: Format; label: string }[] = [
@@ -125,16 +137,33 @@
 	</div>
 
 	<div class="flex flex-col gap-2">
-		<Button type="button">生成</Button>
-		<Button type="button" variant="outline" onclick={openPreview}>プレビュー</Button>
-		<Button type="button" variant="outline" disabled>ダウンロード</Button>
+		<Button type="button" disabled={!canGenerate || generating} onclick={ongenerate}>
+			{generating ? '生成中' : '生成'}
+		</Button>
+		<Button type="button" variant="outline" disabled={!resultUrl} onclick={openPreview}>
+			プレビュー
+		</Button>
+		<Button type="button" variant="outline" disabled={!resultUrl} onclick={ondownload}>
+			ダウンロード
+		</Button>
+		{#if errorMessage}
+			<p class="text-xs text-destructive">{errorMessage}</p>
+		{/if}
 	</div>
 
 	<Dialog bind:open={previewOpen}>
 		<DialogContent>
 			<DialogTitle class="sr-only">生成動画プレビュー</DialogTitle>
 			<DialogDescription class="sr-only">生成した動画</DialogDescription>
-			<video class="aspect-video w-full rounded-md bg-black" aria-label="生成動画"></video>
+			<video
+				class="aspect-video w-full rounded-md bg-black"
+				src={resultUrl ?? undefined}
+				controls
+				playsinline
+				aria-label="生成動画"
+			>
+				<track kind="captions" />
+			</video>
 		</DialogContent>
 	</Dialog>
 </aside>
