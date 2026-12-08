@@ -13,11 +13,10 @@
 
 	let fileName = $state('');
 	let fileInput: HTMLInputElement | null = null;
-	let startFrame = $state(0);
-	let endFrame = $state(0);
+	let range = $state([0, 0]);
 	let startField = $state('0');
 	let endField = $state('0');
-	let dragging = $state<'start' | 'end' | null>(null);
+	let dragging = $state(false);
 
 	let fontScale = $derived(fontSizePercent > 0 ? fontSizePercent : 0);
 
@@ -42,37 +41,35 @@
 		if (fileInput) fileInput.value = '';
 	}
 
-	function beginDrag(which: 'start' | 'end') {
-		dragging = which;
-		if (which === 'start') startField = '';
-		else endField = '';
+	function beginDrag() {
+		dragging = true;
+		startField = '';
+		endField = '';
 	}
 
 	function endDrag() {
 		if (!dragging) return;
-		dragging = null;
-		startField = String(startFrame);
-		endField = String(endFrame);
+		dragging = false;
+		startField = String(range[0]);
+		endField = String(range[1]);
 	}
 
-	function onStartSlider(next: number) {
-		startField = dragging === 'start' ? '' : String(next);
-	}
-
-	function onEndSlider(next: number) {
-		endField = dragging === 'end' ? '' : String(next);
+	function onRangeChange(next: number[]) {
+		const [start = 0, end = 0] = next;
+		startField = dragging ? '' : String(start);
+		endField = dragging ? '' : String(end);
 	}
 
 	function commitStartField() {
-		if (dragging === 'start' || startField === '') return;
+		if (dragging || startField === '') return;
 		const parsed = Number(startField);
-		if (Number.isFinite(parsed)) startFrame = parsed;
+		if (Number.isFinite(parsed)) range = [parsed, range[1]];
 	}
 
 	function commitEndField() {
-		if (dragging === 'end' || endField === '') return;
+		if (dragging || endField === '') return;
 		const parsed = Number(endField);
-		if (Number.isFinite(parsed)) endFrame = parsed;
+		if (Number.isFinite(parsed)) range = [range[0], parsed];
 	}
 </script>
 
@@ -113,51 +110,32 @@
 	</div>
 
 	<div
-		class="absolute inset-x-1 bottom-1 z-10 flex flex-col gap-1 rounded-md bg-background/90 p-1 text-foreground"
+		class="absolute inset-x-1 bottom-1 z-10 flex items-center gap-1 rounded-md bg-background/90 p-1 text-foreground"
 	>
-		<div class="flex items-center gap-1">
-			<span class="w-8 shrink-0 text-xs">開始</span>
-			<div class="min-w-0 flex-1">
-				<Slider
-					type="single"
-					min={0}
-					max={frameLimit}
-					step={1}
-					bind:value={startFrame}
-					onValueChange={onStartSlider}
-					onpointerdown={() => beginDrag('start')}
-					aria-label="{side} の開始位置"
-				/>
-			</div>
-			<Input
-				class="h-8 w-16 shrink-0 px-1 text-center"
-				bind:value={startField}
-				inputmode="numeric"
-				aria-label="{side} の開始フレーム"
-				oninput={commitStartField}
-			/>
-		</div>
-		<div class="flex items-center gap-1">
-			<span class="w-8 shrink-0 text-xs">終了</span>
-			<div class="min-w-0 flex-1">
-				<Slider
-					type="single"
-					min={0}
-					max={frameLimit}
-					step={1}
-					bind:value={endFrame}
-					onValueChange={onEndSlider}
-					onpointerdown={() => beginDrag('end')}
-					aria-label="{side} の終了位置"
-				/>
-			</div>
-			<Input
-				class="h-8 w-16 shrink-0 px-1 text-center"
-				bind:value={endField}
-				inputmode="numeric"
-				aria-label="{side} の終了フレーム"
-				oninput={commitEndField}
-			/>
-		</div>
+		<Input
+			class="h-8 w-14 shrink-0 px-1 text-center text-xs"
+			bind:value={startField}
+			inputmode="numeric"
+			aria-label="{side} の開始フレーム"
+			oninput={commitStartField}
+		/>
+		<Slider
+			type="multiple"
+			class="min-w-0 flex-1"
+			min={0}
+			max={frameLimit}
+			step={1}
+			bind:value={range}
+			onValueChange={onRangeChange}
+			onpointerdown={beginDrag}
+			aria-label="{side} の範囲"
+		/>
+		<Input
+			class="h-8 w-14 shrink-0 px-1 text-center text-xs"
+			bind:value={endField}
+			inputmode="numeric"
+			aria-label="{side} の終了フレーム"
+			oninput={commitEndField}
+		/>
 	</div>
 </div>
