@@ -17,6 +17,8 @@
 	"play": "再生",
 	"stop": "停止",
 	"seek": "シーク",
+	"align_left": "左揃え",
+	"align_right": "右揃え",
 	"font_size": "フォントサイズ（横幅の %）",
 	"resolution_width": "幅",
 	"fps": "FPS",

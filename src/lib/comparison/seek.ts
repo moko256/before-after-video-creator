@@ -24,22 +24,33 @@ export function formatSeekTime(seconds: number, duration: number): string {
  * Moving only the end goes to that clip's end.
  * Sliding the whole window follows the start.
  */
-export function seekAfterRangeEdit(gesture: RangeGesture, clipDuration: number): number | null {
+export function seekAfterRangeEdit(
+	gesture: RangeGesture,
+	clipDuration: number,
+	offset = 0
+): number | null {
 	if (gesture.holding || (!gesture.startChanged && !gesture.endChanged)) return null;
-	if (gesture.startChanged) return 0;
-	return Math.max(0, clipDuration);
+	const startAt = Math.max(0, offset);
+	if (gesture.startChanged) return startAt;
+	return startAt + Math.max(0, clipDuration);
 }
 
-/** Output time of a source `currentTime`, clamped to the selected clip. */
-export function outputTimeAt(clip: ClipTiming, currentTime: number): number {
+/**
+ * Output time of a source `currentTime`.
+ * The first selected frame is also what we show before a right-aligned clip begins,
+ * so that frame reports no position and the other clip keeps the playhead.
+ */
+export function outputTimeAt(clip: ClipTiming, currentTime: number, offset = 0): number {
 	const duration = selectedDuration(clip);
 	if (!(clip.frameRate > 0) || !Number.isFinite(currentTime)) return 0;
 	const start = clip.firstTimestamp + clip.startFrame / clip.frameRate;
-	return Math.min(duration, Math.max(0, currentTime - start));
+	const local = Math.min(duration, Math.max(0, currentTime - start));
+	if (local <= 0.0005) return 0;
+	return local + Math.max(0, offset);
 }
 
-export function sourceTimeAt(clip: ClipTiming, outputTime: number): number {
-	return sourceTimestamp(clip, Math.max(0, outputTime));
+export function sourceTimeAt(clip: ClipTiming, outputTime: number, offset = 0): number {
+	return sourceTimestamp(clip, Math.max(0, outputTime), offset);
 }
 
 export function globalPosition(times: Array<number | null>, duration: number): number {
@@ -68,6 +79,16 @@ export function seekStep(duration: number): number {
 function wholeSeconds(value: number): number {
 	if (!Number.isFinite(value) || value <= 0) return 0;
 	return Math.floor(value);
+}
+
+/** `MM:SS.mmm` length of one clip's selected range. */
+export function formatClipCount(seconds: number): string {
+	if (!Number.isFinite(seconds) || seconds <= 0) return '00:00.000';
+	const totalMs = Math.round(seconds * 1000);
+	const minutes = Math.floor(totalMs / 60000);
+	const secs = Math.floor(totalMs / 1000) % 60;
+	const millis = totalMs % 1000;
+	return `${pad(minutes)}:${pad(secs)}.${String(millis).padStart(3, '0')}`;
 }
 
 function pad(value: number): string {

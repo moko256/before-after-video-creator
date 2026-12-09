@@ -11,7 +11,9 @@
 			ontoggle: fn(),
 			onseek: fn(),
 			onscrubstart: fn(),
-			onscrubend: fn()
+			onscrubend: fn(),
+			alignment: 'left',
+			onalign: fn()
 		}
 	});
 </script>
@@ -23,6 +25,23 @@
 	play={async ({ canvas, userEvent, args }) => {
 		await userEvent.click(canvas.getByRole('button', { name: '再生' }));
 		await expect(args.ontoggle).toHaveBeenCalled();
+		const alignLeft = canvas.getByRole('button', { name: '左揃え' });
+		await expect(alignLeft).toHaveAttribute('aria-pressed', 'true');
+		await userEvent.click(canvas.getByRole('button', { name: '右揃え' }));
+		await expect(args.onalign).toHaveBeenCalledWith('right');
+	}}
+/>
+
+<!-- Right alignment is the pressed control. -->
+<Story
+	name="Right aligned"
+	exportName="RightAligned"
+	args={{ playing: false, alignment: 'right' }}
+	play={async ({ canvas }) => {
+		await expect(canvas.getByRole('button', { name: '右揃え' })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
 	}}
 />
 

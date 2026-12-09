@@ -33,11 +33,29 @@ export function selectedDuration(clip: ClipTiming): number {
 	return selectedFrameCount(clip) / clip.frameRate;
 }
 
-/** Timestamp of the source frame to show at `outputTime` seconds. Past the end, the last frame is held. */
-export function sourceTimestamp(clip: ClipTiming, outputTime: number): number {
+export type TimelineAlignment = 'left' | 'right';
+
+/** Seconds from the shared timeline start until this clip's selection begins. */
+export function clipOffset(
+	alignment: TimelineAlignment,
+	clipDuration: number,
+	timelineDuration: number
+): number {
+	if (alignment !== 'right') return 0;
+	const clip = clipDuration > 0 ? clipDuration : 0;
+	const timeline = timelineDuration > 0 ? timelineDuration : 0;
+	return Math.max(0, timeline - clip);
+}
+
+/**
+ * Timestamp of the source frame to show at `outputTime` seconds.
+ * Before `offset`, the first selected frame is held. Past the end, the last frame is held.
+ */
+export function sourceTimestamp(clip: ClipTiming, outputTime: number, offset = 0): number {
 	const start = clip.firstTimestamp + clip.startFrame / clip.frameRate;
 	const last = clip.firstTimestamp + clip.endFrame / clip.frameRate;
-	return Math.min(start + Math.max(0, outputTime), last);
+	const local = Math.max(0, outputTime - Math.max(0, offset));
+	return Math.min(start + local, last);
 }
 
 export function outputFrameCount(duration: number, fps: number): number {

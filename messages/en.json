@@ -17,6 +17,8 @@
 	"play": "Play",
 	"stop": "Stop",
 	"seek": "Seek",
+	"align_left": "Align left",
+	"align_right": "Align right",
 	"font_size": "Font size (% of width)",
 	"resolution_width": "Width",
 	"fps": "FPS",

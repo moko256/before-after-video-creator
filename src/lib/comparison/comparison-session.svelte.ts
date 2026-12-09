@@ -9,7 +9,13 @@ import {
 	sourceTimeAt,
 	type RangeGesture
 } from './seek.js';
-import { selectedDuration, selectionTiming, type ClipTiming } from './timing.js';
+import {
+	clipOffset,
+	selectedDuration,
+	selectionTiming,
+	type ClipTiming,
+	type TimelineAlignment
+} from './timing.js';
 import * as m from '#lib/paraglide/messages.js';
 import {
 	defaultFps,
@@ -36,6 +42,7 @@ export class ComparisonSession {
 	quality = $state<QualityLevelName>(defaultQuality);
 	playing = $state(false);
 	position = $state(0);
+	alignment = $state<TimelineAlignment>('left');
 	scrubbing = $state(false);
 	beforeMedia = $state<HTMLVideoElement | null>(null);
 	afterMedia = $state<HTMLVideoElement | null>(null);
@@ -61,7 +68,8 @@ export class ComparisonSession {
 			beforeSessionId: this.beforeSessionId,
 			afterSessionId: this.afterSessionId,
 			beforeRange: this.beforeRange,
-			afterRange: this.afterRange
+			afterRange: this.afterRange,
+			alignment: this.alignment
 		})
 	);
 	canGenerate = $derived(
@@ -72,11 +80,13 @@ export class ComparisonSession {
 	);
 
 	private tickTimer: ReturnType<typeof setInterval> | undefined;
+	private pendingStarts: ReturnType<typeof setTimeout>[] = [];
 	private applyingSeek = false;
 	private placed = 0;
 
 	destroy() {
 		clearInterval(this.tickTimer);
+		this.clearPendingStarts();
 		if (this.resultUrl) URL.revokeObjectURL(this.resultUrl);
 	}
 
@@ -87,8 +97,10 @@ export class ComparisonSession {
 	}
 
 	onRangeGesture(side: ComparisonSide, gesture: RangeGesture) {
-		const target = seekAfterRangeEdit(gesture, this.durationOf(side));
-		if (target !== null) this.moveTo(target);
+		const target = seekAfterRangeEdit(gesture, this.durationOf(side), this.offsetOf(side));
+		if (target === null) return;
+		this.moveTo(target);
+		if (this.playing) this.playVideos();
 	}
 
 	onSeek(next: number) {
@@ -97,7 +109,18 @@ export class ComparisonSession {
 		const clamped = Math.min(limit > 0 ? limit : 0, Math.max(0, next));
 		if (!this.scrubbing && Math.abs(clamped - this.placed) <= step / 2) return;
 		this.moveTo(clamped);
-		if (this.playing && limit > 0 && clamped >= limit - step / 2) this.stopPlayback(limit);
+		if (this.playing && limit > 0 && clamped >= limit - step / 2) {
+			this.stopPlayback(limit);
+			return;
+		}
+		if (this.playing) this.playVideos();
+	}
+
+	setAlignment(next: TimelineAlignment) {
+		if (this.alignment === next) return;
+		this.alignment = next;
+		this.moveTo(this.position);
+		if (this.playing) this.playVideos();
 	}
 
 	onPreviewTime() {
@@ -164,6 +187,7 @@ export class ComparisonSession {
 				beforeTitle: this.beforeTitle,
 				afterTitle: this.afterTitle,
 				fontSizePercent: this.fontSizePercent,
+				alignment: this.alignment,
 				onProgress: (completed, total) => {
 					this.progress = total > 0 ? completed / total : 0;
 				}
@@ -215,6 +239,10 @@ export class ComparisonSession {
 		return timing ? selectedDuration(timing) : 0;
 	}
 
+	private offsetOf(side: ComparisonSide): number {
+		return clipOffset(this.alignment, this.durationOf(side), this.timelineDuration());
+	}
+
 	private timelineDuration(): number {
 		return Math.max(this.durationOf('before'), this.durationOf('after'));
 	}
@@ -223,7 +251,7 @@ export class ComparisonSession {
 		const video = this.mediaFor(side);
 		const timing = this.timingFor(side);
 		if (!video || !timing) return null;
-		return outputTimeAt(timing, video.currentTime);
+		return outputTimeAt(timing, video.currentTime, this.offsetOf(side));
 	}
 
 	private realPosition(): number {
@@ -237,7 +265,7 @@ export class ComparisonSession {
 		const video = this.mediaFor(side);
 		const timing = this.timingFor(side);
 		if (!video || !timing) return;
-		const time = sourceTimeAt(timing, outputTime);
+		const time = sourceTimeAt(timing, outputTime, this.offsetOf(side));
 		if (!Number.isFinite(time) || Math.abs(video.currentTime - time) <= 0.001) return;
 		try {
 			video.currentTime = time;
@@ -261,18 +289,36 @@ export class ComparisonSession {
 	}
 
 	private playVideos() {
+		this.clearPendingStarts();
 		for (const side of ['before', 'after'] as const) {
 			const video = this.mediaFor(side);
 			const timing = this.timingFor(side);
 			if (!video || !timing) continue;
-			if (reachedClipEnd(timing, video.currentTime)) {
+			const offset = this.offsetOf(side);
+			const end = offset + selectedDuration(timing);
+			if (reachedClipEnd(timing, video.currentTime) || this.position >= end - 0.0005) {
 				video.pause();
 				continue;
 			}
-			void video.play().catch(() => {
-				if (this.playing) this.stopPlayback();
-			});
+			const wait = offset - this.position;
+			const start = () => {
+				if (!this.playing) return;
+				void video.play().catch(() => {
+					if (this.playing) this.stopPlayback();
+				});
+			};
+			if (wait > 0.02) {
+				video.pause();
+				this.pendingStarts.push(setTimeout(start, wait * 1000));
+				continue;
+			}
+			start();
 		}
+	}
+
+	private clearPendingStarts() {
+		for (const timer of this.pendingStarts) clearTimeout(timer);
+		this.pendingStarts = [];
 	}
 
 	private showPosition(next: number) {
@@ -292,6 +338,7 @@ export class ComparisonSession {
 	private stopPlayback(snap?: number) {
 		clearInterval(this.tickTimer);
 		this.tickTimer = undefined;
+		this.clearPendingStarts();
 		const next = snap ?? this.realPosition();
 		this.playing = false;
 		this.pauseVideos();

@@ -5,6 +5,7 @@
 	import SeekBar from '#lib/comparison/SeekBar.svelte';
 	import VideoPane from '#lib/comparison/VideoPane.svelte';
 	import type { RangeGesture } from '#lib/comparison/seek.js';
+	import type { TimelineAlignment } from '#lib/comparison/timing.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	const session = new ComparisonSession();
@@ -45,8 +46,10 @@
 			duration={session.duration}
 			ontoggle={() => session.togglePlayback()}
 			onseek={(next: number) => session.onSeek(next)}
+			alignment={session.alignment}
 			onscrubstart={() => session.onScrubStart()}
 			onscrubend={() => session.onScrubEnd()}
+			onalign={(next: TimelineAlignment) => session.setAlignment(next)}
 		/>
 	</section>
 	<PropertyPanel

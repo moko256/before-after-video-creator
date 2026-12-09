@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { outputFrameCount, selectedDuration, sourceTimestamp, type ClipTiming } from './timing';
+import {
+	clipOffset,
+	outputFrameCount,
+	selectedDuration,
+	sourceTimestamp,
+	type ClipTiming
+} from './timing';
 
 const clip: ClipTiming = {
 	frameRate: 30,
@@ -18,6 +24,14 @@ describe('comparison timing', () => {
 		expect(sourceTimestamp(clip, 0)).toBeCloseTo(0.1);
 		expect(sourceTimestamp(clip, 0.5)).toBeCloseTo(0.6);
 		expect(sourceTimestamp(clip, 5)).toBeCloseTo(0.1 + 29 / 30);
+	});
+
+	it('lines starts up on the left and ends up on the right', () => {
+		expect(clipOffset('left', 1, 3)).toBe(0);
+		expect(clipOffset('right', 1, 3)).toBe(2);
+		expect(clipOffset('right', 3, 3)).toBe(0);
+		expect(sourceTimestamp(clip, 0.2, 2)).toBeCloseTo(0.1);
+		expect(sourceTimestamp(clip, 2.5, 2)).toBeCloseTo(0.6);
 	});
 
 	it('counts output frames from the longer duration', () => {

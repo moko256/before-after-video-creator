@@ -15,10 +15,12 @@ import type { OpenedClip } from './clip';
 import { encodeGif } from './gif';
 import {
 	outputFrameCount,
+	clipOffset,
 	selectedDuration,
 	selectionTiming,
 	sourceTimestamp,
-	type ClipTiming
+	type ClipTiming,
+	type TimelineAlignment
 } from './timing';
 import { evenSize, type QualityLevelName } from './output-frame.js';
 import { titleFontSize, titleStrokeWidth, wrapTitle } from './titles';
@@ -41,6 +43,7 @@ export type ComparisonRequest = {
 	beforeTitle: string;
 	afterTitle: string;
 	fontSizePercent: number;
+	alignment: TimelineAlignment;
 	onProgress?: (completed: number, total: number) => void;
 };
 
@@ -54,8 +57,10 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 	const frames = outputFrameCount(duration, fps);
 	request.onProgress?.(0, frames);
 	const half = width / 2;
-	const beforeTimes = frameTimes(before, frames, fps);
-	const afterTimes = frameTimes(after, frames, fps);
+	const beforeOffset = clipOffset(request.alignment, selectedDuration(before), duration);
+	const afterOffset = clipOffset(request.alignment, selectedDuration(after), duration);
+	const beforeTimes = frameTimes(before, frames, fps, beforeOffset);
+	const afterTimes = frameTimes(after, frames, fps, afterOffset);
 
 	const beforeSink = fittedSink(request.before.video, half, height);
 	const afterSink = fittedSink(request.after.video, width - half, height);
@@ -92,8 +97,8 @@ export async function generateComparison(request: ComparisonRequest): Promise<Bl
 
 	const audio = await mixAudio(
 		[
-			{ clip: request.before, timing: before },
-			{ clip: request.after, timing: after }
+			{ clip: request.before, timing: before, offset: beforeOffset },
+			{ clip: request.after, timing: after, offset: afterOffset }
 		],
 		frames / fps
 	);
@@ -203,9 +208,11 @@ function paintTitle(
 	}
 }
 
-function frameTimes(clip: ClipTiming, frames: number, fps: number): number[] {
+function frameTimes(clip: ClipTiming, frames: number, fps: number, offset: number): number[] {
 	const times: number[] = [];
-	for (let index = 0; index < frames; index++) times.push(sourceTimestamp(clip, index / fps));
+	for (let index = 0; index < frames; index++) {
+		times.push(sourceTimestamp(clip, index / fps, offset));
+	}
 	return times;
 }
 
@@ -232,7 +239,7 @@ async function drawFrames(
 }
 
 async function mixAudio(
-	sides: Array<{ clip: OpenedClip; timing: ClipTiming }>,
+	sides: Array<{ clip: OpenedClip; timing: ClipTiming; offset: number }>,
 	duration: number
 ): Promise<AudioBuffer | null> {
 	const audible = sides.filter((side) => side.clip.audio);
@@ -251,7 +258,17 @@ async function mixAudio(
 		const end = side.clip.firstTimestamp + (side.timing.endFrame + 1) / side.clip.frameRate;
 		const sink = new AudioBufferSink(track);
 		for await (const chunk of sink.buffers(start, end)) {
-			addChunk(left, right, chunk.buffer, chunk.timestamp, start, end, sampleRate, scale);
+			addChunk(
+				left,
+				right,
+				chunk.buffer,
+				chunk.timestamp,
+				start,
+				end,
+				sampleRate,
+				scale,
+				side.offset
+			);
 		}
 	}
 
@@ -276,14 +293,15 @@ function addChunk(
 	selectionStart: number,
 	selectionEnd: number,
 	outputRate: number,
-	scale: number
+	scale: number,
+	offset: number
 ) {
 	const source = buffer.getChannelData(0);
 	const other = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : source;
 	for (let index = 0; index < source.length; index++) {
 		const time = timestamp + index / buffer.sampleRate;
 		if (time < selectionStart || time >= selectionEnd) continue;
-		const outputIndex = Math.floor((time - selectionStart) * outputRate);
+		const outputIndex = Math.floor((time - selectionStart + offset) * outputRate);
 		if (outputIndex < 0 || outputIndex >= left.length) continue;
 		left[outputIndex] += source[index] * scale;
 		right[outputIndex] += other[index] * scale;

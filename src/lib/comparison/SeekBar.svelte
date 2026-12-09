@@ -1,27 +1,34 @@
 <script lang="ts">
+	import AlignEndVerticalIcon from '@lucide/svelte/icons/align-end-vertical';
+	import AlignStartVerticalIcon from '@lucide/svelte/icons/align-start-vertical';
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import SquareIcon from '@lucide/svelte/icons/square';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
 	import { formatSeekTime, seekStep } from '#lib/comparison/seek.js';
+	import type { TimelineAlignment } from '#lib/comparison/timing.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	let {
 		playing,
 		position = $bindable(0),
 		duration,
+		alignment = 'left',
 		ontoggle,
 		onseek,
 		onscrubstart,
-		onscrubend
+		onscrubend,
+		onalign
 	}: {
 		playing: boolean;
 		position: number;
 		duration: number;
+		alignment?: TimelineAlignment;
 		ontoggle: () => void;
 		onseek: (seconds: number) => void;
 		onscrubstart: () => void;
 		onscrubend: () => void;
+		onalign?: (alignment: TimelineAlignment) => void;
 	} = $props();
 
 	let scrubbing = false;
@@ -71,4 +78,24 @@
 	<p class="w-20 shrink-0 text-right font-mono text-sm tabular-nums">
 		{formatSeekTime(position, limit)}
 	</p>
+	<Button
+		type="button"
+		variant={alignment === 'left' ? 'default' : 'outline'}
+		size="icon"
+		aria-pressed={alignment === 'left'}
+		aria-label={m.align_left()}
+		onclick={() => onalign?.('left')}
+	>
+		<AlignStartVerticalIcon />
+	</Button>
+	<Button
+		type="button"
+		variant={alignment === 'right' ? 'default' : 'outline'}
+		size="icon"
+		aria-pressed={alignment === 'right'}
+		aria-label={m.align_right()}
+		onclick={() => onalign?.('right')}
+	>
+		<AlignEndVerticalIcon />
+	</Button>
 </div>

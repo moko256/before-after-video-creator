@@ -31,5 +31,6 @@
 		await expect(drop.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
 			Node.DOCUMENT_POSITION_FOLLOWING
 		);
+		await expect(canvas.getByText('00:00.000')).toBeVisible();
 	}}
 />

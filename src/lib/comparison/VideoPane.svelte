@@ -4,7 +4,8 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
 	import { forgetClip, rememberClip, openClip, recallClip } from '#lib/comparison/clip.js';
-	import type { RangeGesture } from '#lib/comparison/seek.js';
+	import { formatClipCount, type RangeGesture } from '#lib/comparison/seek.js';
+	import { selectedDuration, selectionTiming } from '#lib/comparison/timing.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	let {
@@ -43,6 +44,10 @@
 
 	let fontScale = $derived(fontSizePercent > 0 ? fontSizePercent : 0);
 	let source = $derived(sessionId ? recallClip(sessionId) : undefined);
+	let selectionClock = $derived.by(() => {
+		if (!source || !(source.frameRate > 0)) return formatClipCount(0);
+		return formatClipCount(selectedDuration(selectionTiming(source, range[0] ?? 0, range[1] ?? 0)));
+	});
 	let previewAspect = $derived.by(() => {
 		const width = source?.displayWidth ?? 0;
 		const height = source?.displayHeight ?? 0;
@@ -269,6 +274,14 @@
 			style:paint-order="stroke fill"
 		>
 			{title}
+		</p>
+
+		<p
+			class="pointer-events-none absolute bottom-4 left-4 z-[2] font-mono text-xs tabular-nums {objectUrl
+				? 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.85)]'
+				: 'text-foreground'}"
+		>
+			{selectionClock}
 		</p>
 
 		{#if !objectUrl || dragOver}
