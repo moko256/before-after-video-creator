@@ -7,6 +7,7 @@
 	import { formatClipCount, type RangeGesture } from '#lib/comparison/seek.js';
 	import { selectedDuration, selectionTiming } from '#lib/comparison/timing.js';
 	import { titleStrokeWidth } from '#lib/comparison/titles.js';
+	import { cn } from '#lib/utils.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	let {
@@ -16,6 +17,10 @@
 		sessionId = $bindable<string | null>(null),
 		range = $bindable([0, 0]),
 		media = $bindable<HTMLVideoElement | null>(null),
+		previewWidth = null,
+		titleScale = 1,
+		centerPreview = false,
+		class: className = '',
 		onrangegesture,
 		ontimeupdate
 	}: {
@@ -25,6 +30,10 @@
 		sessionId: string | null;
 		range: number[];
 		media?: HTMLVideoElement | null;
+		previewWidth?: number | null;
+		titleScale?: number;
+		centerPreview?: boolean;
+		class?: string;
 		onrangegesture?: (gesture: RangeGesture) => void;
 		ontimeupdate?: () => void;
 	} = $props();
@@ -214,7 +223,7 @@
 <svelte:window onpointerup={endDrag} onpointercancel={endDrag} />
 
 <div
-	class="flex min-w-0 flex-col gap-2"
+	class={cn('grid min-w-0 grid-rows-[auto_minmax(0,auto)_auto] gap-2', className)}
 	role="group"
 	aria-label={m.pane_label({ side })}
 	ondragenter={onDragEnter}
@@ -222,7 +231,7 @@
 	ondragleave={onDragLeave}
 	ondrop={onDrop}
 >
-	<div class="flex gap-1 @max-md:flex-col @md:flex-row @md:items-center">
+	<div class="flex gap-1 @max-md:flex-col @md:flex-row @md:items-center" data-preview-controls>
 		<input
 			{@attach rememberInput}
 			class="sr-only"
@@ -245,56 +254,69 @@
 			bind:value={title}
 			aria-label={m.title_label({ side })}
 		/>
+		{#if loadError}
+			<p class="text-xs text-destructive">{loadError}</p>
+		{/if}
 	</div>
-	{#if loadError}
-		<p class="text-xs text-destructive">{loadError}</p>
-	{/if}
 
 	<div
-		class="relative w-full shrink-0 overflow-hidden {objectUrl ? 'bg-black' : ''}"
-		style:aspect-ratio={previewAspect}
+		class={cn(
+			'flex min-h-0 min-w-0 justify-center',
+			centerPreview ? 'items-center' : 'items-start'
+		)}
 	>
-		{#if objectUrl}
-			<video
-				{@attach rememberMedia}
-				class="pointer-events-none absolute inset-0 size-full object-contain"
-				src={objectUrl}
-				muted
-				playsinline
-				ontimeupdate={() => ontimeupdate?.()}
-			></video>
-		{/if}
-
-		<p
-			class="pointer-events-none absolute top-2 left-2 z-[2] max-w-[calc(100%-1rem)] text-left leading-none break-words {objectUrl
-				? 'text-white'
-				: 'text-foreground'}"
-			style:font-size="{fontScale}cqw"
-			style:-webkit-text-stroke-width="{titleStrokeWidth(fontScale)}cqw"
-			style:-webkit-text-stroke-color="black"
-			style:paint-order="stroke fill"
+		<div
+			class={cn(
+				'relative max-w-full shrink-0 overflow-hidden',
+				previewWidth == null && 'w-full',
+				objectUrl && 'bg-black'
+			)}
+			style:width={previewWidth == null ? undefined : `${previewWidth}px`}
+			style:aspect-ratio={previewAspect}
 		>
-			{title}
-		</p>
+			{#if objectUrl}
+				<video
+					{@attach rememberMedia}
+					class="pointer-events-none absolute inset-0 size-full object-contain"
+					src={objectUrl}
+					muted
+					playsinline
+					ontimeupdate={() => ontimeupdate?.()}
+				></video>
+			{/if}
 
-		<p
-			class="pointer-events-none absolute bottom-4 left-4 z-[2] font-mono text-xs tabular-nums {objectUrl
-				? 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.85)]'
-				: 'text-foreground'}"
-		>
-			{selectionClock}
-		</p>
-
-		{#if !objectUrl || dragOver}
-			<div
-				class="pointer-events-none absolute inset-2 z-[1] flex items-center justify-center rounded-md border border-dashed border-foreground/70 bg-background/70 px-3 text-center text-sm text-foreground"
+			<p
+				class="pointer-events-none absolute top-2 left-2 z-[2] max-w-[calc(100%-1rem)] text-left leading-none break-words {objectUrl
+					? 'text-white'
+					: 'text-foreground'}"
+				style:font-size="{fontScale}cqw"
+				style:-webkit-text-stroke-width="{titleStrokeWidth(fontScale)}cqw"
+				style:-webkit-text-stroke-color="black"
+				style:paint-order="stroke fill"
+				style:zoom={titleScale}
 			>
-				{m.drop_here()}
-			</div>
-		{/if}
+				{title}
+			</p>
+
+			<p
+				class="pointer-events-none absolute bottom-4 left-4 z-[2] font-mono text-xs tabular-nums {objectUrl
+					? 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.85)]'
+					: 'text-foreground'}"
+			>
+				{selectionClock}
+			</p>
+
+			{#if !objectUrl || dragOver}
+				<div
+					class="pointer-events-none absolute inset-2 z-[1] flex items-center justify-center rounded-md border border-dashed border-foreground/70 bg-background/70 px-3 text-center text-sm text-foreground"
+				>
+					{m.drop_here()}
+				</div>
+			{/if}
+		</div>
 	</div>
 
-	<div class="flex gap-1 @max-md:flex-col @md:flex-row @md:items-center">
+	<div class="flex gap-1 @max-md:flex-col @md:flex-row @md:items-center" data-preview-range>
 		<Input
 			class="h-8 w-14 shrink-0 grow-0 px-1 text-center text-xs @max-md:w-full"
 			bind:value={startField}
