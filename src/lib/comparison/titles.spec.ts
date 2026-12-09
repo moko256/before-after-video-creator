@@ -8,8 +8,8 @@ describe('title layout', () => {
 		expect(titleFontSize(1024, 0)).toBe(0);
 	});
 
-	it('strokes at 2% of the font size', () => {
-		expect(titleStrokeWidth(80)).toBeCloseTo(1.6);
+	it('strokes at 10% of the font size', () => {
+		expect(titleStrokeWidth(80)).toBeCloseTo(8);
 	});
 
 	it('wraps long titles inside the pane', () => {

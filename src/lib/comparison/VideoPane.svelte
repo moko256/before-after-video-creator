@@ -6,6 +6,7 @@
 	import { forgetClip, rememberClip, openClip, recallClip } from '#lib/comparison/clip.js';
 	import { formatClipCount, type RangeGesture } from '#lib/comparison/seek.js';
 	import { selectedDuration, selectionTiming } from '#lib/comparison/timing.js';
+	import { titleStrokeWidth } from '#lib/comparison/titles.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	let {
@@ -269,7 +270,7 @@
 				? 'text-white'
 				: 'text-foreground'}"
 			style:font-size="{fontScale}cqw"
-			style:-webkit-text-stroke-width="{fontScale * 0.02}cqw"
+			style:-webkit-text-stroke-width="{titleStrokeWidth(fontScale)}cqw"
 			style:-webkit-text-stroke-color="black"
 			style:paint-order="stroke fill"
 		>
