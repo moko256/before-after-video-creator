@@ -3,7 +3,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
-	import { forgetClip, rememberClip, openClip } from '#lib/comparison/clip.js';
+	import { forgetClip, rememberClip, openClip, recallClip } from '#lib/comparison/clip.js';
 	import type { RangeGesture } from '#lib/comparison/seek.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -11,7 +11,6 @@
 		side,
 		title = $bindable(''),
 		fontSizePercent,
-		chromeHidden = false,
 		sessionId = $bindable<string | null>(null),
 		range = $bindable([0, 0]),
 		media = $bindable<HTMLVideoElement | null>(null),
@@ -21,7 +20,6 @@
 		side: string;
 		title: string;
 		fontSizePercent: number;
-		chromeHidden?: boolean;
 		sessionId: string | null;
 		range: number[];
 		media?: HTMLVideoElement | null;
@@ -44,6 +42,13 @@
 	let committed: [number, number] = [0, 0];
 
 	let fontScale = $derived(fontSizePercent > 0 ? fontSizePercent : 0);
+	let source = $derived(sessionId ? recallClip(sessionId) : undefined);
+	let previewAspect = $derived.by(() => {
+		const width = source?.displayWidth ?? 0;
+		const height = source?.displayHeight ?? 0;
+		if (!(width > 0) || !(height > 0)) return '1 / 1';
+		return `1 / ${Math.max(1, height / width)}`;
+	});
 
 	function rememberInput(node: HTMLInputElement) {
 		fileInput = node;
@@ -203,7 +208,7 @@
 <svelte:window onpointerup={endDrag} onpointercancel={endDrag} />
 
 <div
-	class="relative min-h-0 min-w-0 {objectUrl ? 'bg-black' : ''}"
+	class="flex min-w-0 flex-col gap-2"
 	role="group"
 	aria-label={m.pane_label({ side })}
 	ondragenter={onDragEnter}
@@ -211,94 +216,82 @@
 	ondragleave={onDragLeave}
 	ondrop={onDrop}
 >
-	{#if objectUrl}
-		<video
-			{@attach rememberMedia}
-			class="pointer-events-none absolute inset-0 size-full object-contain"
-			src={objectUrl}
-			muted
-			playsinline
-			ontimeupdate={() => ontimeupdate?.()}
-		></video>
+	<div class="flex gap-1 @max-md:flex-col @md:flex-row @md:items-center">
+		<input
+			{@attach rememberInput}
+			class="sr-only"
+			type="file"
+			accept="video/*"
+			aria-label={m.file_label({ side })}
+			onchange={onFileChange}
+		/>
+		<Button type="button" size="sm" class="shrink-0" onclick={chooseFile} disabled={loading}>
+			{m.choose_file()}
+		</Button>
+		<Button type="button" size="sm" variant="secondary" class="shrink-0" onclick={clearFile}>
+			{m.clear_file()}
+		</Button>
+		{#if fileName}
+			<span class="max-w-full truncate text-xs text-foreground" title={fileName}>{fileName}</span>
+		{/if}
+		<Input
+			class="h-8 bg-background @max-md:w-full @md:min-w-16 @md:flex-1"
+			bind:value={title}
+			aria-label={m.title_label({ side })}
+		/>
+	</div>
+	{#if loadError}
+		<p class="text-xs text-destructive">{loadError}</p>
 	{/if}
 
-	<p
-		class="pointer-events-none absolute top-2 left-2 z-[2] max-w-[calc(100%-1rem)] text-left leading-none break-words {objectUrl
-			? 'text-white'
-			: 'text-foreground'}"
-		style:font-size="{fontScale}cqw"
-		style:-webkit-text-stroke-width="{fontScale * 0.02}cqw"
-		style:-webkit-text-stroke-color="black"
-		style:paint-order="stroke fill"
+	<div
+		class="relative w-full shrink-0 overflow-hidden {objectUrl ? 'bg-black' : ''}"
+		style:aspect-ratio={previewAspect}
 	>
-		{title}
-	</p>
+		{#if objectUrl}
+			<video
+				{@attach rememberMedia}
+				class="pointer-events-none absolute inset-0 size-full object-contain"
+				src={objectUrl}
+				muted
+				playsinline
+				ontimeupdate={() => ontimeupdate?.()}
+			></video>
+		{/if}
 
-	{#if !objectUrl || dragOver}
-		<div
-			class="pointer-events-none absolute inset-2 z-[1] flex items-center justify-center rounded-md border border-dashed border-foreground/70 bg-background/70 px-3 text-center text-sm text-foreground"
-			style:padding-top={chromeHidden ? undefined : `calc(${fontScale}cqw + 2.75rem)`}
-			style:padding-bottom={chromeHidden ? undefined : '2.75rem'}
+		<p
+			class="pointer-events-none absolute top-2 left-2 z-[2] max-w-[calc(100%-1rem)] text-left leading-none break-words {objectUrl
+				? 'text-white'
+				: 'text-foreground'}"
+			style:font-size="{fontScale}cqw"
+			style:-webkit-text-stroke-width="{fontScale * 0.02}cqw"
+			style:-webkit-text-stroke-color="black"
+			style:paint-order="stroke fill"
 		>
-			{m.drop_here()}
-		</div>
-	{/if}
-
-	{#if !chromeHidden}
-		<div
-			class="absolute inset-x-1 z-10 flex flex-wrap items-center gap-1"
-			style:top="calc({fontScale}cqw + 0.75rem)"
-		>
-			<input
-				{@attach rememberInput}
-				class="sr-only"
-				type="file"
-				accept="video/*"
-				aria-label={m.file_label({ side })}
-				onchange={onFileChange}
-			/>
-			<Button type="button" size="sm" class="shrink-0" onclick={chooseFile} disabled={loading}>
-				{m.choose_file()}
-			</Button>
-			<Button type="button" size="sm" variant="secondary" class="shrink-0" onclick={clearFile}>
-				{m.clear_file()}
-			</Button>
-			{#if fileName}
-				<span
-					class="max-w-full truncate text-xs {objectUrl ? 'text-white' : 'text-foreground'}"
-					title={fileName}
-				>
-					{fileName}
-				</span>
-			{/if}
-			<Input
-				class="h-8 min-w-16 flex-1 basis-24 bg-background"
-				bind:value={title}
-				aria-label={m.title_label({ side })}
-			/>
-		</div>
-	{/if}
-
-	{#if loadError && !chromeHidden}
-		<p class="absolute inset-x-1 z-10 text-xs text-red-300" style:top="calc({fontScale}cqw + 3rem)">
-			{loadError}
+			{title}
 		</p>
-	{/if}
 
-	{#if !chromeHidden}
-		<div
-			class="absolute inset-x-1 bottom-1 z-10 flex items-center gap-1 rounded-md bg-background/90 p-1 text-foreground"
-		>
-			<Input
-				class="h-8 w-14 shrink-0 px-1 text-center text-xs"
-				bind:value={startField}
-				inputmode="numeric"
-				aria-label={m.start_frame({ side })}
-				oninput={commitStartField}
-			/>
+		{#if !objectUrl || dragOver}
+			<div
+				class="pointer-events-none absolute inset-2 z-[1] flex items-center justify-center rounded-md border border-dashed border-foreground/70 bg-background/70 px-3 text-center text-sm text-foreground"
+			>
+				{m.drop_here()}
+			</div>
+		{/if}
+	</div>
+
+	<div class="flex gap-1 @max-md:flex-col @md:flex-row @md:items-center">
+		<Input
+			class="h-8 w-14 shrink-0 grow-0 px-1 text-center text-xs @max-md:w-full"
+			bind:value={startField}
+			inputmode="numeric"
+			aria-label={m.start_frame({ side })}
+			oninput={commitStartField}
+		/>
+		<div class="min-w-0 px-2 py-2 @md:flex-1 @md:px-0 @md:py-0">
 			<Slider
 				type="multiple"
-				class="min-w-0 flex-1"
+				class="w-full min-w-0"
 				min={0}
 				max={lastFrame}
 				step={1}
@@ -307,13 +300,13 @@
 				onpointerdown={beginDrag}
 				aria-label={m.range_label({ side })}
 			/>
-			<Input
-				class="h-8 w-14 shrink-0 px-1 text-center text-xs"
-				bind:value={endField}
-				inputmode="numeric"
-				aria-label={m.end_frame({ side })}
-				oninput={commitEndField}
-			/>
 		</div>
-	{/if}
+		<Input
+			class="h-8 w-14 shrink-0 grow-0 px-1 text-center text-xs @max-md:w-full"
+			bind:value={endField}
+			inputmode="numeric"
+			aria-label={m.end_frame({ side })}
+			oninput={commitEndField}
+		/>
+	</div>
 </div>

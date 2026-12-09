@@ -15,22 +15,21 @@
 	});
 </script>
 
-<!-- An empty clip always shows the drop target. -->
+<!-- Controls, the drop preview, and the range sit in that order. -->
 <Story
 	name="Empty"
-	args={{ chromeHidden: false }}
 	play={async ({ canvas }) => {
-		await expect(canvas.getByText('ここにドロップ')).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'ファイル選択' })).toBeVisible();
-	}}
-/>
-
-<!-- Seeking or playback hides the file and range controls, and the drop hint stays. -->
-<Story
-	name="Seeking"
-	args={{ chromeHidden: true }}
-	play={async ({ canvas }) => {
-		await expect(canvas.getByText('ここにドロップ')).toBeVisible();
-		await expect(canvas.queryByRole('button', { name: 'ファイル選択' })).toBeNull();
+		const file = canvas.getByRole('button', { name: 'ファイル選択' });
+		const drop = canvas.getByText('ここにドロップ');
+		const start = canvas.getByRole('textbox', { name: 'Before の開始フレーム' });
+		await expect(file).toBeVisible();
+		await expect(drop).toBeVisible();
+		await expect(start).toBeVisible();
+		await expect(file.compareDocumentPosition(drop) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING
+		);
+		await expect(drop.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING
+		);
 	}}
 />

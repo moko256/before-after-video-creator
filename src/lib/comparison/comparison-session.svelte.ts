@@ -70,7 +70,6 @@ export class ComparisonSession {
 			this.afterSessionId !== null &&
 			this.generatedKey !== this.settingsKey
 	);
-	chromeHidden = $derived(this.playing || this.scrubbing);
 
 	private tickTimer: ReturnType<typeof setInterval> | undefined;
 	private applyingSeek = false;

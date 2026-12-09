@@ -17,15 +17,11 @@
 <main class="flex flex-col gap-4 p-4 md:flex-row md:items-start">
 	<section class="flex min-w-0 flex-1 flex-col gap-2" aria-label={m.preview_region()}>
 		<h1 class="sr-only">{m.app_title()}</h1>
-		<div
-			class="@container grid grid-cols-2 divide-x overflow-hidden rounded-lg border"
-			style:aspect-ratio="{session.frame.width} / {session.frame.height}"
-		>
+		<div class="@container grid grid-cols-2 items-start gap-2">
 			<VideoPane
 				side={m.before()}
 				bind:title={session.beforeTitle}
 				fontSizePercent={session.fontSizePercent}
-				chromeHidden={session.chromeHidden}
 				bind:sessionId={session.beforeSessionId}
 				bind:range={session.beforeRange}
 				bind:media={session.beforeMedia}
@@ -36,7 +32,6 @@
 				side={m.after()}
 				bind:title={session.afterTitle}
 				fontSizePercent={session.fontSizePercent}
-				chromeHidden={session.chromeHidden}
 				bind:sessionId={session.afterSessionId}
 				bind:range={session.afterRange}
 				bind:media={session.afterMedia}
