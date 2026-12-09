@@ -8,7 +8,7 @@
 		args: {
 			side: 'Before',
 			title: 'Before',
-			fontSizePercent: 8,
+			fontSizePercent: 5,
 			sessionId: null,
 			range: [0, 0]
 		}

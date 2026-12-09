@@ -6,7 +6,7 @@
 	const { Story } = preview.meta({
 		component: PropertyPanel,
 		args: {
-			fontSizePercent: 8,
+			fontSizePercent: 5,
 			width: 1024,
 			fps: 60,
 			format: 'webm',

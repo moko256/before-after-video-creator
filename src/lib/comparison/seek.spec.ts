@@ -30,10 +30,19 @@ describe('seek display', () => {
 		expect(formatClipCount(65.5)).toBe('01:05.500');
 	});
 
-	it('holds the global seek while a range drag is in progress', () => {
+	it('seeks while a range thumb is dragged', () => {
+		expect(seekAfterRangeEdit({ holding: true, startChanged: true, endChanged: false }, 4)).toBe(0);
+		expect(seekAfterRangeEdit({ holding: true, startChanged: false, endChanged: true }, 4)).toBe(4);
+		expect(seekAfterRangeEdit({ holding: true, startChanged: true, endChanged: true }, 4)).toBe(0);
 		expect(
-			seekAfterRangeEdit({ holding: true, startChanged: true, endChanged: false }, 4)
+			seekAfterRangeEdit({ holding: true, startChanged: false, endChanged: false }, 4)
 		).toBeNull();
+		expect(seekAfterRangeEdit({ holding: true, startChanged: true, endChanged: false }, 1, 2)).toBe(
+			2
+		);
+		expect(seekAfterRangeEdit({ holding: true, startChanged: false, endChanged: true }, 1, 2)).toBe(
+			3
+		);
 	});
 
 	it('jumps to the start when the start moves and to the clip end when only the end moves', () => {

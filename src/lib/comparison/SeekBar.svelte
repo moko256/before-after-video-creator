@@ -4,6 +4,7 @@
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import SquareIcon from '@lucide/svelte/icons/square';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { ButtonGroup } from '#lib/components/ui/button-group/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
 	import { formatSeekTime, seekStep } from '#lib/comparison/seek.js';
 	import type { TimelineAlignment } from '#lib/comparison/timing.js';
@@ -78,24 +79,26 @@
 	<p class="w-20 shrink-0 text-right font-mono text-sm tabular-nums">
 		{formatSeekTime(position, limit)}
 	</p>
-	<Button
-		type="button"
-		variant={alignment === 'left' ? 'default' : 'outline'}
-		size="icon"
-		aria-pressed={alignment === 'left'}
-		aria-label={m.align_left()}
-		onclick={() => onalign?.('left')}
-	>
-		<AlignStartVerticalIcon />
-	</Button>
-	<Button
-		type="button"
-		variant={alignment === 'right' ? 'default' : 'outline'}
-		size="icon"
-		aria-pressed={alignment === 'right'}
-		aria-label={m.align_right()}
-		onclick={() => onalign?.('right')}
-	>
-		<AlignEndVerticalIcon />
-	</Button>
+	<ButtonGroup>
+		<Button
+			type="button"
+			variant={alignment === 'left' ? 'default' : 'outline'}
+			size="icon"
+			aria-pressed={alignment === 'left'}
+			aria-label={m.align_left()}
+			onclick={() => onalign?.('left')}
+		>
+			<AlignStartVerticalIcon />
+		</Button>
+		<Button
+			type="button"
+			variant={alignment === 'right' ? 'default' : 'outline'}
+			size="icon"
+			aria-pressed={alignment === 'right'}
+			aria-label={m.align_right()}
+			onclick={() => onalign?.('right')}
+		>
+			<AlignEndVerticalIcon />
+		</Button>
+	</ButtonGroup>
 </div>

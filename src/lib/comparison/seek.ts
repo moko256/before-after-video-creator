@@ -18,8 +18,7 @@ export function formatSeekTime(seconds: number, duration: number): string {
 }
 
 /**
- * Global seek after a committed range edit.
- * A drag reports `holding` and leaves the seek where it is.
+ * Global seek for a range edit, including while a thumb is still moving.
  * Moving the start goes to the start of the timeline.
  * Moving only the end goes to that clip's end.
  * Sliding the whole window follows the start.
@@ -29,7 +28,7 @@ export function seekAfterRangeEdit(
 	clipDuration: number,
 	offset = 0
 ): number | null {
-	if (gesture.holding || (!gesture.startChanged && !gesture.endChanged)) return null;
+	if (!gesture.startChanged && !gesture.endChanged) return null;
 	const startAt = Math.max(0, offset);
 	if (gesture.startChanged) return startAt;
 	return startAt + Math.max(0, clipDuration);

@@ -53,6 +53,7 @@
 	let committed: [number, number] = [0, 0];
 
 	let fontScale = $derived(fontSizePercent > 0 ? fontSizePercent : 0);
+	let timerScale = $derived(fontScale / 4);
 	let source = $derived(sessionId ? recallClip(sessionId) : undefined);
 	let selectionClock = $derived.by(() => {
 		if (!source || !(source.frameRate > 0)) return formatClipCount(0);
@@ -79,8 +80,8 @@
 		};
 	}
 
-	function emitRange(startChanged: boolean, endChanged: boolean) {
-		onrangegesture?.({ holding: false, startChanged, endChanged });
+	function emitRange(startChanged: boolean, endChanged: boolean, holding = false) {
+		onrangegesture?.({ holding, startChanged, endChanged });
 	}
 
 	function chooseFile() {
@@ -188,8 +189,7 @@
 		const end = next[1] ?? 0;
 		startField = dragging ? '' : String(start);
 		endField = dragging ? '' : String(end);
-		if (dragging) return;
-		publishRange(start, end);
+		publishRange(start, end, dragging);
 	}
 
 	function commitStartField() {
@@ -206,12 +206,12 @@
 		publishRange(range[0] ?? 0, parsed);
 	}
 
-	function publishRange(start: number, end: number) {
+	function publishRange(start: number, end: number, holding = false) {
 		const previous = committed;
 		if (previous[0] === start && previous[1] === end) return;
 		committed = [start, end];
-		range = [start, end];
-		emitRange(previous[0] !== start, previous[1] !== end);
+		if ((range[0] ?? 0) !== start || (range[1] ?? 0) !== end) range = [start, end];
+		emitRange(previous[0] !== start, previous[1] !== end, holding);
 	}
 
 	onDestroy(() => {
@@ -285,27 +285,6 @@
 				></video>
 			{/if}
 
-			<p
-				class="pointer-events-none absolute top-2 left-2 z-[2] max-w-[calc(100%-1rem)] text-left leading-none break-words {objectUrl
-					? 'text-white'
-					: 'text-foreground'}"
-				style:font-size="{fontScale}cqw"
-				style:-webkit-text-stroke-width="{titleStrokeWidth(fontScale)}cqw"
-				style:-webkit-text-stroke-color="black"
-				style:paint-order="stroke fill"
-				style:zoom={titleScale}
-			>
-				{title}
-			</p>
-
-			<p
-				class="pointer-events-none absolute bottom-4 left-4 z-[2] font-mono text-xs tabular-nums {objectUrl
-					? 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.85)]'
-					: 'text-foreground'}"
-			>
-				{selectionClock}
-			</p>
-
 			{#if !objectUrl || dragOver}
 				<div
 					class="pointer-events-none absolute inset-2 z-[1] flex items-center justify-center rounded-md border border-dashed border-foreground/70 bg-background/70 px-3 text-center text-sm text-foreground"
@@ -313,6 +292,30 @@
 					{m.drop_here()}
 				</div>
 			{/if}
+
+			<div
+				class="pointer-events-none absolute inset-0 z-[2] flex flex-col justify-between p-4 text-left"
+				style:zoom={titleScale}
+			>
+				<p
+					class="max-w-full leading-none break-words text-white"
+					style:font-size="{fontScale}cqw"
+					style:-webkit-text-stroke-width="{titleStrokeWidth(fontScale)}cqw"
+					style:-webkit-text-stroke-color="black"
+					style:paint-order="stroke fill"
+				>
+					{title}
+				</p>
+				<p
+					class="max-w-full leading-none break-words text-white"
+					style:font-size="{timerScale}cqw"
+					style:-webkit-text-stroke-width="{titleStrokeWidth(timerScale)}cqw"
+					style:-webkit-text-stroke-color="black"
+					style:paint-order="stroke fill"
+				>
+					{selectionClock}
+				</p>
+			</div>
 		</div>
 	</div>
 

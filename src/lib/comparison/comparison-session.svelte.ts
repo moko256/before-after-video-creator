@@ -35,7 +35,7 @@ export class ComparisonSession {
 	afterSessionId = $state<string | null>(null);
 	beforeRange = $state([0, 0]);
 	afterRange = $state([0, 0]);
-	fontSizePercent = $state(8);
+	fontSizePercent = $state(5);
 	width = $state(defaultOutputWidth);
 	fps = $state(defaultFps);
 	format = $state<ComparisonFormat>('webm');
