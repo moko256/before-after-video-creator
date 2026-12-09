@@ -1,3 +1,4 @@
+import '../src/routes/layout.css';
 import { definePreview } from '@storybook/sveltekit';
 
 export default definePreview({
