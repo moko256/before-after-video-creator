@@ -8,8 +8,6 @@
 
 1. Branch creation is done by the Cloud Agent environment.
 2. Commit the work.
-3. Squash-merge to main and push. The commit message is a title only, with no body. Do not wait for the user before merging.
-4. After pushing main, delete the remote feature branch.
 
 ## Cloud Agent
 

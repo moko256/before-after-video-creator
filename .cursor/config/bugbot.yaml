@@ -1,0 +1,5 @@
+# .cursor/config/bugbot.yaml
+version: 1
+
+prSummary:
+  mode: disabled # disabled | description | comment
