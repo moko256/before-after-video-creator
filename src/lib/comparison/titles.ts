@@ -4,9 +4,9 @@ export function titleFontSize(width: number, fontSizePercent: number): number {
 	return (width * fontSizePercent) / 100;
 }
 
-/** Stroke width is 10% of the font size. */
+/** Stroke width is 4% of the font size. */
 export function titleStrokeWidth(fontSize: number): number {
-	return fontSize * 0.1;
+	return fontSize * 0.04;
 }
 
 /** Wrap a title to `maxWidth`, breaking on spaces and then on characters. */
